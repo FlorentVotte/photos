@@ -47,7 +47,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN apk add --no-cache libc6-compat sqlite
+# Upgrade the base layer's Alpine packages before adding ours. The node image
+# is rebuilt on Node releases, not on every Alpine security fix, so it can ship
+# e.g. an openssl/busybox/musl that already has a patched -rN in the Alpine
+# repo. Trivy runs with ignore-unfixed, which flags exactly that gap. Upgrading
+# here closes the whole class instead of exempting one CVE in .trivyignore.
+RUN apk upgrade --no-cache && \
+    apk add --no-cache libc6-compat sqlite
 
 # Remove npm from the runtime image entirely.
 #
