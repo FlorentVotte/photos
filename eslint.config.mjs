@@ -19,6 +19,8 @@ export default [
       "node_modules/**",
       "test-results/**",
       "next-env.d.ts",
+      // Copied from node_modules by scripts/copy-maplibre-worker.mjs (gitignored).
+      "public/maplibre-gl-worker.mjs",
     ],
   },
 ];
