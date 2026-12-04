@@ -82,7 +82,12 @@ jobs:
 
       - name: Set immutable image reference
         id: image-ref
-        run: echo "image_ref=${REGISTRY}/${IMAGE_NAME}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+        # Lowercase: github.repository keeps the owner's capitals
+        # (FlorentVotte/photos) and Docker rejects uppercase repository names.
+        # metadata-action already lowercases the tags it pushes.
+        run: |
+          image_name="$(printf '%s' "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+          echo "image_ref=${REGISTRY}/${image_name}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Build Docker image (load for scanning)
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7
@@ -147,8 +152,18 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || 22 }}
           script: |
+            set -eu
             cd ${{ secrets.DEPLOY_PATH }}
             export PHOTOBOOK_IMAGE='${{ needs.build.outputs.image_ref }}'
             docker compose pull photobook
             docker compose up -d photobook
+            # The server keeps its own docker-compose.yml. If that copy ignores
+            # PHOTOBOOK_IMAGE (it once pinned the mutable latest tag), compose leaves the
+            # old container running and the deploy still looks green.
+            container_id="$(docker compose ps -q photobook)"
+            running_image="$(docker inspect --format '{{.Config.Image}}' "$container_id" 2>/dev/null || true)"
+            if [ -z "$container_id" ] || [ "$running_image" != "$PHOTOBOOK_IMAGE" ]; then
+              echo "::error::photobook runs $running_image, expected $PHOTOBOOK_IMAGE. Update docker-compose.yml on the server."
+              exit 1
+            fi
             docker image prune -f
