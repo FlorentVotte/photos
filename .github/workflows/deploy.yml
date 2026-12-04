@@ -97,6 +97,11 @@ jobs:
           tags: photobook:scan
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # The runner stage runs `apk upgrade`. From cache, that layer keeps
+          # whatever Alpine shipped when it was first built, so Trivy flags CVEs
+          # a fresh build no longer has. Only this step rebuilds it: the push
+          # step below then reuses these fresh layers, so it ships what was scanned.
+          no-cache-filters: runner
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0

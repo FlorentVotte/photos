@@ -84,6 +84,23 @@ describe("GitHub workflow supply-chain controls", () => {
     expect(upIndex).toBeGreaterThan(pullIndex);
   });
 
+  it("rebuilds the runner stage for the scan, so `apk upgrade` is never a stale cache hit", () => {
+    // A cached `apk upgrade` layer kept OpenSSL 3.5.9-r2 after Alpine shipped
+    // 3.5.10-r0, so Trivy failed on a CVE that a fresh build no longer has.
+    const deployWorkflow = workflowText("deploy.yml");
+    const scanStart = deployWorkflow.indexOf("name: Build Docker image (load for scanning)");
+    const scanEnd = deployWorkflow.indexOf("name: Run Trivy vulnerability scanner");
+    expect(scanStart).toBeGreaterThanOrEqual(0);
+    expect(scanEnd).toBeGreaterThan(scanStart);
+    expect(deployWorkflow.slice(scanStart, scanEnd)).toMatch(/^\s*no-cache-filters: runner\s*$/m);
+
+    // The filter names a stage: it must still be the one that runs `apk upgrade`.
+    const dockerfile = readFileSync(join(process.cwd(), "Dockerfile"), "utf8");
+    const runnerStart = dockerfile.search(/^FROM \S+ AS runner$/m);
+    expect(runnerStart).toBeGreaterThanOrEqual(0);
+    expect(dockerfile.slice(runnerStart)).toContain("apk upgrade");
+  });
+
   it("emits a lowercase image reference, which Docker requires", () => {
     // github.repository keeps the owner's capitals (FlorentVotte/photos), and
     // `docker pull` rejects any repository name containing uppercase letters.
