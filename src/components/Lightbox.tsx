@@ -42,7 +42,13 @@ interface LightboxProps {
   onNavigate: (index: number) => void;
   chapterName?: string;
   autoPlay?: boolean;
+  scrollLockManaged?: boolean;
   slideshowInterval?: number;
+}
+
+function LightboxScrollLock({ isOpen }: { isOpen: boolean }) {
+  useBodyScrollLock(isOpen);
+  return null;
 }
 
 export default function Lightbox({
@@ -53,6 +59,7 @@ export default function Lightbox({
   onNavigate,
   chapterName,
   autoPlay = false,
+  scrollLockManaged = false,
   slideshowInterval = 4000,
 }: LightboxProps) {
   const { t, locale } = useLocale();
@@ -88,8 +95,6 @@ export default function Lightbox({
     }
   }, [currentIndex, photos.length, onNavigate]);
 
-  useBodyScrollLock(isOpen);
-
   useModalFocus({
     isOpen,
     containerRef: lightboxRef,
@@ -119,7 +124,15 @@ export default function Lightbox({
     handleTouchCancel,
   } = usePinchZoom({ resetKey: currentIndex, sizeRef: imageRef });
 
-  const handleViewDetails = useCallback(() => setInfo((open) => !open), []);
+  const albumView = chapterName !== undefined;
+  const handleViewDetails = useCallback(() => {
+    if (albumView) setInfo((open) => !open);
+    else if (currentPhoto) {
+      // Preserve direct navigation from the non-album keyboard shortcut.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = `/photo/${currentPhoto.id}`;
+    }
+  }, [albumView, currentPhoto]);
 
   useLightboxKeyboard({
     isActive: isOpen,
@@ -168,6 +181,7 @@ export default function Lightbox({
 
   return (
     <MotionConfig reducedMotion="user">
+      {!scrollLockManaged && <LightboxScrollLock isOpen={isOpen} />}
       <AnimatePresence>
         {isOpen && currentPhoto && (
           <motion.div
@@ -185,9 +199,16 @@ export default function Lightbox({
           >
             <div className={s.bar}>
               <span className="truncate">{chapterName || imageAlt}</span>
-              <button aria-pressed={info} onClick={handleViewDetails}>
-                <span aria-hidden="true">ⓘ</span> {t("revue", "info")}
-              </button>
+              {albumView ? (
+                <button aria-pressed={info} onClick={handleViewDetails}>
+                  <span aria-hidden="true">ⓘ</span> {t("revue", "info")}
+                </button>
+              ) : (
+                <Link href={`/photo/${currentPhoto.id}`}>
+                  <span aria-hidden="true">ⓘ</span>
+                  <span className="sr-only sm:not-sr-only">{t("lightbox", "viewDetails")}</span>
+                </Link>
+              )}
               <button ref={closeButtonRef} onClick={onClose}>
                 <span className="max-sm:sr-only">{t("lightbox", "close")}</span>
                 <span aria-hidden="true" className="text-xl">
@@ -262,7 +283,7 @@ export default function Lightbox({
                 </motion.div>
               </div>
 
-              {info && (
+              {albumView && info && (
                 <aside className={s.info} aria-label={t("photo", "capture")}>
                   <div className={s.eyebrow}>
                     <span>{t("photo", "capture")}</span>
@@ -294,10 +315,10 @@ export default function Lightbox({
             </div>
 
             <div className={s.bar}>
-              <span className={s.counter} aria-hidden="true">
-                {pad(currentIndex + 1)} / {pad(photos.length)}
-                {date && <span className="max-sm:hidden">　·　{date}</span>}
-              </span>
+              <div className={s.counter}>
+                <span aria-hidden="true">{pad(currentIndex + 1)} / {pad(photos.length)}</span>
+                {date && <span className={s.counterDate}>{date}</span>}
+              </div>
               {photos.length > 1 && (
                 <>
                   <button className={s.play} onClick={togglePlay}>

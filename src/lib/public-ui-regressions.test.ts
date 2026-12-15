@@ -85,9 +85,49 @@ describe("public UI regressions", () => {
     expect(reader).toContain("photos={sequence}");
     expect(source("components/revue/Reader.module.css")).toContain("prefers-reduced-motion");
     const atlas = source("components/revue/Atlas.tsx");
-    expect(atlas).toContain("map?.remove()");
+    expect(atlas).toContain("current?.remove()");
     expect(atlas).toContain("URL.revokeObjectURL");
     expect(atlas).toContain("BasemapAttribution");
+  });
+
+  it("offers a text-only list for journeys with several stops and no locations", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).toContain("pins.length > 0 || order.length > 1");
+    expect(reader).toContain('t("revue", pins.length ? "map" : "stopsLabel")');
+    expect(reader).toMatch(/\{pins\.length > 0 && \(\s*<div>\s*<JourneyMap[^]*?<AtlasCredits \/>/);
+  });
+
+  it("persists the grid and its opener under the album photo viewer", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).toContain("isOpen: !!panel && !viewer");
+    expect(reader).toContain("restoreFocusRef: panelOpener");
+    expect(reader).toContain("gridReturn.current");
+    expect(reader).toMatch(/overlay\.current\.scrollTop = /);
+    expect(reader).not.toContain("closePanel();\n    setViewer");
+    expect(reader).toContain("useBodyScrollLock(!!panel || !!viewer)");
+    expect(source("components/Lightbox.tsx")).toContain("!scrollLockManaged && <LightboxScrollLock");
+  });
+
+  it("reveals cover controls on keyboard focus and measures sticky sidebar height", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).not.toContain("data-long={!!description");
+    expect(reader).toContain("side.offsetHeight");
+    expect(source("components/revue/Reader.module.css")).toContain(":has(.front :focus-visible)");
+  });
+
+  it("shows a viewer date on small screens and preserves direct photo links outside albums", () => {
+    const lightbox = source("components/Lightbox.tsx");
+    expect(lightbox).toContain("chapterName !== undefined");
+    expect(lightbox).toContain("window.location.href");
+    expect(lightbox).toContain('className={s.counterDate}');
+    expect(source("components/revue/Viewer.module.css")).toMatch(/\.counterDate\s*\{[^}]*display:\s*block/);
+  });
+
+  it("falls back when the atlas canvas cannot produce an image", () => {
+    const atlas = source("components/revue/Atlas.tsx");
+    expect(atlas).toContain("if (!blob) return fail()");
+    expect(atlas).toMatch(/toBlob\([^]*?\}\);\s*\} catch \{\s*fail\(\);/);
+    expect(atlas).toMatch(/toBlob\([^]*?window\.clearTimeout\(timeout\);[^]*?setAtlas\(\{ src: url, marks \}\)/);
   });
 
   it("wires admin chapter labels to their fields", () => {

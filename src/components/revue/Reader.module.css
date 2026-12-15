@@ -26,13 +26,15 @@
 .intro { --progress: 0; --page: max(34rem, 100svh - var(--bar)); position: relative; }
 .intro[data-photo=true] { height: calc(var(--page) * 1.79); }
 .spread {
+  --cover-progress: var(--progress);
   position: sticky; top: var(--bar); height: var(--page); isolation: isolate;
   overflow: hidden; background: var(--color-background);
 }
+.spread:has(.front :focus-visible) { --cover-progress: 0; }
 .front {
   display: flex; width: 55%; flex-direction: column; justify-content: space-between;
   height: 100%; padding: min(5svh,4vw) var(--edge) min(4svh,3vw);
-  transform: translateX(calc(-24% * var(--progress)));
+  transform: translateX(calc(-24% * var(--cover-progress)));
   opacity: calc(1 - var(--progress) * 1.7);
 }
 .front h1, .side h2, .panelBar h2, .end strong {
@@ -43,7 +45,7 @@
   font-size: min(calc(111vw / var(--letters)), 31svh); line-height: .96;
   padding-top: .13em; margin: auto 0; text-wrap: balance;
 }
-.hero { position: absolute; inset: 0 0 0 auto; width: calc(45% + 55% * var(--progress)); height: 100%; contain: strict; }
+.hero { position: absolute; inset: 0 0 0 auto; width: calc(45% + 55% * var(--cover-progress)); height: 100%; contain: strict; }
 .heroPhoto { width: 100%; height: 100%; object-fit: cover; }
 .hero:focus-visible { outline-offset: -5px; }
 .meta, .date, .folio, .legend, .stops span:last-child {
@@ -65,7 +67,7 @@
   gap: 3.1vw; margin: 0 var(--edge); padding: 2.4vw 0; border-top: var(--line);
 }
 .side { position: sticky; top: calc(var(--bar) + 2.4vw); display: flex; flex-direction: column; align-items: flex-start; gap: 1.65vw; min-width: 0; }
-.side[data-long=true] { position: static; }
+.side[data-overflow=true] { position: static; }
 .side h2 { padding-top: .1em; text-wrap: balance; }
 .story { white-space: pre-line; overflow-wrap: anywhere; }
 .date { color: var(--color-text-muted); }
@@ -108,9 +110,9 @@
   .bar button { min-width: 44px; }
   .bar .icon { display: none; }
   .brand { font-size: 5.05vw; }
-  .front { width: 100%; height: 44%; padding: 4svh var(--edge) 2svh; transform: translateY(calc(-20% * var(--progress))); }
+  .front { width: 100%; height: 44%; padding: 4svh var(--edge) 2svh; transform: translateY(calc(-20% * var(--cover-progress))); }
   .front h1 { font-size: min(calc(190vw / var(--letters)),18svh); }
-  .hero { inset: auto 0 0; width: 100%; height: calc(56% + 44% * var(--progress)); }
+  .hero { inset: auto 0 0; width: 100%; height: calc(56% + 44% * var(--cover-progress)); }
   .previews { display: none; }
   .meta, .read, .date, .folio { font-size: clamp(.65625rem,2.75vw,.9375rem); }
   .read { font-size: .88rem; }
@@ -134,7 +136,6 @@
   .stops button { gap: 1rem; padding: .8em 0; }
 }
 @media (max-height: 560px) {
-  .side { position: static; }
   .previews { display: none; }
   .intro { --page: max(19rem,100svh - var(--bar)); }
   .front h1 { font-size: min(calc(98vw / var(--letters)),26svh); }
@@ -153,5 +154,5 @@
 @media (max-height: 560px) and (max-width: 700px) {
   .front { height: 52%; padding-block: .5rem; }
   .front h1 { font-size: min(calc(158vw / var(--letters)), 16svh); }
-  .hero { height: calc(48% + 52% * var(--progress)); }
+  .hero { height: calc(48% + 52% * var(--cover-progress)); }
 }

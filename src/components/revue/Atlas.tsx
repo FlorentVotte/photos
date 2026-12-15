@@ -26,13 +26,18 @@ export function useAtlas(points: StopPin[]) {
     container.style.cssText = `position:fixed;left:-200vw;top:0;width:${width}px;height:${height}px;visibility:hidden`;
     container.setAttribute("aria-hidden", "true");
     const release = () => {
-      map?.remove();
+      const current = map;
       map = undefined;
-      container.remove();
+      try {
+        current?.remove();
+      } finally {
+        container.remove();
+      }
     };
     const fail = () => {
       if (!cancelled) setAtlas(null);
       cancelled = true;
+      window.clearTimeout(timeout);
       release();
     };
     const timeout = window.setTimeout(fail, 20000);
@@ -56,29 +61,43 @@ export function useAtlas(points: StopPin[]) {
         canvasContextAttributes: { preserveDrawingBuffer: true },
       });
       map.on("error", () => {
-        if (!map?.isStyleLoaded()) fail();
+        if (map && !map.isStyleLoaded()) fail();
       });
       map.once("idle", () => {
-        if (!map || cancelled) return;
-        const marks = points.map(({ chapter, lng, lat }) => {
-          const { x, y } = map!.project([lng, lat]);
-          return { chapter, left: (x / width) * 100 + "%", top: (y / height) * 100 + "%" };
-        });
-        map.getCanvas().toBlob((blob) => {
-          if (!blob || cancelled) return;
-          url = URL.createObjectURL(blob);
-          setAtlas({ src: url, marks });
-        });
-        window.clearTimeout(timeout);
-        release();
+        const current = map;
+        if (!current || cancelled) return;
+        try {
+          const marks = points.map(({ chapter, lng, lat }) => {
+            const { x, y } = current.project([lng, lat]);
+            return { chapter, left: (x / width) * 100 + "%", top: (y / height) * 100 + "%" };
+          });
+          current.getCanvas().toBlob((blob) => {
+            if (cancelled) return;
+            if (!blob) return fail();
+            try {
+              url = URL.createObjectURL(blob);
+            } catch {
+              fail();
+              return;
+            }
+            window.clearTimeout(timeout);
+            setAtlas({ src: url, marks });
+            release();
+          });
+        } catch {
+          fail();
+        }
       });
     }
     void render().catch(fail);
     return () => {
       cancelled = true;
       window.clearTimeout(timeout);
-      release();
-      if (url) URL.revokeObjectURL(url);
+      try {
+        release();
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+      }
     };
   }, [points]);
   return atlas;

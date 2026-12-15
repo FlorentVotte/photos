@@ -63,6 +63,7 @@ export const translations = {
     start: { en: "Back to the beginning", fr: "Retour au début" },
     grid: { en: "Grid", fr: "Grille" },
     map: { en: "Map", fr: "Carte" },
+    stopsLabel: { en: "Stops", fr: "Étapes" },
     stops: { en: "Travel stops", fr: "Les étapes" },
     mapUnavailable: { en: "Map unavailable", fr: "Carte indisponible" },
     openMap: { en: "Expand map", fr: "Agrandir la carte" },

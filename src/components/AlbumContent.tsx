@@ -69,9 +69,16 @@ export default function AlbumContent({
   const intro = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
+  const panelFocus = useRef<HTMLButtonElement>(null);
+  const panelOpener = useRef<HTMLButtonElement>(null);
+  const gridReturn = useRef<{ scrollTop: number } | null>(null);
+  const toolbar = useRef<HTMLElement>(null);
+  const sides = useRef<(HTMLDivElement | null)[]>([]);
   const sections = useRef<(HTMLElement | null)[]>([]);
-  const closePanel = useCallback(() => setPanel(null), []);
+  const closePanel = useCallback(() => {
+    gridReturn.current = null;
+    setPanel(null);
+  }, []);
   const closeViewer = useCallback(() => setViewer(null), []);
   const hasImages = sequence.length > 0;
   const hero = album.coverImage || sequence[0]?.src.medium;
@@ -84,18 +91,57 @@ export default function AlbumContent({
   const photoCount = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
   const chapterFor = (index: number) =>
     order.findIndex((c, i) => index >= offsets[i] && index < offsets[i] + c.photos.length);
-  const openViewer = (index: number, play = false) => {
-    closePanel();
-    setViewer({ index, play });
+  const openPanel = (kind: "grid" | "map", opener: HTMLButtonElement) => {
+    panelOpener.current = opener;
+    setPanel(kind);
   };
+  const openViewer = (index: number, play = false) => setViewer({ index, play });
 
-  useBodyScrollLock(!!panel);
+  useBodyScrollLock(!!panel || !!viewer);
   useModalFocus({
-    isOpen: !!panel,
+    isOpen: !!panel && !viewer,
     containerRef: overlay,
-    initialFocusRef: closeButton,
+    initialFocusRef: panelFocus,
+    restoreFocusRef: panelOpener,
     onClose: closePanel,
   });
+
+  useEffect(() => {
+    const saved = gridReturn.current;
+    if (panel !== "grid" || viewer || !saved) return;
+    // The trap focuses the original thumbnail first. Restore the exact
+    // offset if native focus scrolling moved a partially visible thumbnail.
+    const frame = requestAnimationFrame(() => {
+      if (overlay.current) overlay.current.scrollTop = saved.scrollTop;
+      gridReturn.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel, viewer]);
+
+  useEffect(() => {
+    const bar = toolbar.current;
+    if (!bar) return;
+    const measure = () => {
+      const viewport = document.documentElement.clientHeight;
+      for (const [index, side] of sides.current.entries()) {
+        const section = sections.current[index];
+        if (!side || !section) continue;
+        const top = bar.offsetHeight + parseFloat(getComputedStyle(section).paddingTop);
+        side.dataset.overflow = String(side.offsetHeight + top > viewport);
+      }
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    for (const side of sides.current) {
+      if (side) observer.observe(side);
+    }
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [order]);
 
   useEffect(() => {
     const root = albumRef.current;
@@ -186,7 +232,7 @@ export default function AlbumContent({
       <a className={s.skip} href="#main">
         {t("nav", "skipToContent")}
       </a>
-      <header className={s.bar}>
+      <header className={s.bar} ref={toolbar}>
         <Link href="/" className={s.brand} aria-label={t("nav", "homeLink")}>
           Regards Perdus
         </Link>
@@ -196,7 +242,7 @@ export default function AlbumContent({
           </button>
         )}
         {hasImages && (
-          <button aria-haspopup="dialog" onClick={() => setPanel("grid")}>
+          <button aria-haspopup="dialog" onClick={(event) => openPanel("grid", event.currentTarget)}>
             <svg
               aria-hidden="true"
               className={s.icon}
@@ -210,8 +256,8 @@ export default function AlbumContent({
             {t("revue", "grid")}
           </button>
         )}
-        {pins.length > 0 && (
-          <button aria-haspopup="dialog" onClick={() => setPanel("map")}>
+        {(pins.length > 0 || order.length > 1) && (
+          <button aria-haspopup="dialog" onClick={(event) => openPanel("map", event.currentTarget)}>
             <svg
               aria-hidden="true"
               className={s.icon}
@@ -221,9 +267,9 @@ export default function AlbumContent({
               strokeLinejoin="round"
               strokeWidth="1.25"
             >
-              <path d="m2 4 5-2 6 2 5-2v14l-5 2-6-2-5 2zM7 2v14m6-12v14" />
+              <path d={pins.length ? "m2 4 5-2 6 2 5-2v14l-5 2-6-2-5 2zM7 2v14m6-12v14" : "M7 4h11M7 10h11M7 16h11M2 4h2M2 10h2M2 16h2"} />
             </svg>
-            {t("revue", "map")}
+            {t("revue", pins.length ? "map" : "stopsLabel")}
           </button>
         )}
         {sequence.length > 1 && (
@@ -336,7 +382,12 @@ export default function AlbumContent({
               tabIndex={-1}
               aria-labelledby={`stop-${index}`}
             >
-              <div className={s.side} data-long={!!description || labels[index].length > 45}>
+              <div
+                className={s.side}
+                ref={(node) => {
+                  sides.current[index] = node;
+                }}
+              >
                 {order.length > 1 && (
                   <div className={s.folio}>
                     {t("album", "chapter")} {pad(index + 1)} / {pad(order.length)}
@@ -353,9 +404,9 @@ export default function AlbumContent({
                     className={s.mini}
                     aria-haspopup="dialog"
                     aria-label={`${t("revue", "openMap")} · ${labels[index]}`}
-                    onClick={() => {
+                    onClick={(event) => {
                       setActive(index);
-                      setPanel("map");
+                      openPanel("map", event.currentTarget);
                     }}
                   >
                     <JourneyMap atlas={atlas} active={index} labels={labels} />
@@ -430,7 +481,7 @@ export default function AlbumContent({
           ref={overlay}
           className={s.overlay}
           role="dialog"
-          aria-modal="true"
+          aria-modal={viewer ? undefined : true}
           aria-labelledby="overlay-title"
           tabIndex={-1}
         >
@@ -438,16 +489,18 @@ export default function AlbumContent({
             <h2 id="overlay-title">
               {panel === "grid" ? album.title + " · " + photoCount(sequence.length) : t("revue", "stops")}
             </h2>
-            <button ref={closeButton} onClick={closePanel}>
+            <button ref={panelFocus} onClick={closePanel}>
               {t("lightbox", "close")}　×
             </button>
           </div>
           {panel === "map" ? (
-            <div className={s.atlas}>
-              <div>
-                <JourneyMap atlas={atlas} active={active} labels={labels} select={jump} />
-                <AtlasCredits />
-              </div>
+            <div className={pins.length > 0 ? s.atlas : undefined}>
+              {pins.length > 0 && (
+                <div>
+                  <JourneyMap atlas={atlas} active={active} labels={labels} select={jump} />
+                  <AtlasCredits />
+                </div>
+              )}
               <div className={s.stops}>
                 {order.map((item, i) => (
                   <button key={i} onClick={() => jump(i)} aria-current={active === i ? "step" : undefined}>
@@ -461,7 +514,15 @@ export default function AlbumContent({
           ) : (
             <div className={s.tiles}>
               {sequence.map((pic, i) => (
-                <button key={pic.id} onClick={() => openViewer(i)} aria-haspopup="dialog">
+                <button
+                  key={pic.id}
+                  onClick={(event) => {
+                    panelFocus.current = event.currentTarget;
+                    gridReturn.current = { scrollTop: overlay.current?.scrollTop ?? 0 };
+                    openViewer(i);
+                  }}
+                  aria-haspopup="dialog"
+                >
                   <ProtectedImage
                     src={pic.src.thumb || pic.src.medium}
                     alt={formatPhotoAccessibleLabel(pic, album, i, locale)}
@@ -479,6 +540,7 @@ export default function AlbumContent({
           autoPlay={viewer.play}
           chapterName={labels[chapterFor(viewer.index)]}
           isOpen
+          scrollLockManaged
           onClose={closeViewer}
           onNavigate={(index) => setViewer((v) => v && { ...v, index })}
         />
