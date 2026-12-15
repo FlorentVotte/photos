@@ -5,7 +5,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useBodyScrollLock, useModalFocus } from "@/hooks";
 import { useLocale } from "@/lib/LocaleContext";
-import { formatPhotoAccessibleLabel, wideCoverSources } from "@/lib/photo-display";
+import { chapterPreviewImage } from "@/lib/editions";
+import { formatPhotoAccessibleLabel, photoVariant, wideCoverSources } from "@/lib/photo-display";
 import {
   aspect,
   buildReadingOrder,
@@ -68,6 +69,7 @@ export default function AlbumContent({
   const albumRef = useRef<HTMLElement>(null);
   const intro = useRef<HTMLDivElement>(null);
   const meter = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const panelFocus = useRef<HTMLButtonElement>(null);
   const panelOpener = useRef<HTMLButtonElement>(null);
@@ -81,14 +83,20 @@ export default function AlbumContent({
   }, []);
   const closeViewer = useCallback(() => setViewer(null), []);
   const hasImages = sequence.length > 0;
-  const hero = album.coverImage || sequence[0]?.src.medium;
-  const heroIndex = Math.max(
-    0,
-    sequence.findIndex((p) => p.src.medium === hero || p.src.full === hero),
-  );
+  const cover = album.coverImage?.trim();
+  const coverIndex = cover
+    ? sequence.findIndex(({ src }) => [src.thumb.trim(), src.medium.trim(), src.full.trim()].includes(cover))
+    : -1;
+  const heroIndex = coverIndex >= 0 ? coverIndex : sequence.findIndex((p) => photoVariant(p.src, "medium"));
+  const heroImage = photoVariant(sequence[heroIndex]?.src, "medium");
+  const hero = cover || heroImage?.src;
+  const heroSources = cover && coverIndex < 0
+    ? wideCoverSources(cover)
+    : { medium: heroImage?.sources.medium, full: heroImage?.sources.full };
   const hasSettings = sequence.some((p) => exposure(p.metadata, locale).length);
   const previews = coverPreviews(order.length).filter((i) => order[i].photos.length > 0);
   const photoCount = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
+  const coverCount = `${order.length > 1 ? `${order.length} ${t("revue", "chapters")}, ` : ""}${photoCount(sequence.length)}`;
   const chapterFor = (index: number) =>
     order.findIndex((c, i) => index >= offsets[i] && index < offsets[i] + c.photos.length);
   const openPanel = (kind: "grid" | "map", opener: HTMLButtonElement) => {
@@ -100,7 +108,7 @@ export default function AlbumContent({
   useBodyScrollLock(!!panel || !!viewer);
   useModalFocus({
     isOpen: !!panel && !viewer,
-    containerRef: overlay,
+    containerRef: dialog,
     initialFocusRef: panelFocus,
     restoreFocusRef: panelOpener,
     onClose: closePanel,
@@ -315,23 +323,32 @@ export default function AlbumContent({
                 ) : (
                   <p>{t("revue", "empty")}</p>
                 )}
-                <span>
-                  {order.length > 1 && `${order.length} ${t("revue", "chapters")}, `}
-                  {photoCount(sequence.length)}
-                </span>
+                <span className={order.length > 1 ? s.coverCount : undefined}>{coverCount}</span>
+                {order.length > 1 && (
+                  <button
+                    className={s.coverStops}
+                    aria-haspopup="dialog"
+                    onClick={(event) => openPanel("map", event.currentTarget)}
+                  >
+                    {coverCount}
+                  </button>
+                )}
               </div>
               {chapters.length > 0 && previews.length > 0 && (
                 <div className={s.previews}>
                   {previews.map((i) => {
-                    const pic = order[i].coverPhoto || order[i].photos[0];
+                    const picture = photoVariant(chapterPreviewImage(order[i]), "medium");
                     return (
                       <button key={i} onClick={() => jump(i)}>
-                        <ProtectedImage
-                          src={pic.src.medium}
-                          alt=""
-                          sizes="23vw"
-                          className={s.previewPhoto}
-                        />
+                        {picture && (
+                          <ProtectedImage
+                            src={picture.src}
+                            sources={picture.sources}
+                            alt=""
+                            sizes="23vw"
+                            className={s.previewPhoto}
+                          />
+                        )}
                         <span>{pad(i + 1)}　</span>
                         {labels[i]}
                       </button>
@@ -344,17 +361,17 @@ export default function AlbumContent({
               <button
                 type="button"
                 className={s.hero}
-                disabled={!hasImages}
+                disabled={heroIndex < 0}
                 onClick={() => openViewer(heroIndex)}
                 aria-label={
-                  hasImages
+                  heroIndex >= 0
                     ? formatPhotoAccessibleLabel(sequence[heroIndex], album, heroIndex, locale)
                     : album.title
                 }
               >
                 <ProtectedImage
                   src={hero}
-                  sources={wideCoverSources(hero)}
+                  sources={heroSources}
                   alt=""
                   sizes="100vw"
                   loading="eager"
@@ -430,6 +447,8 @@ export default function AlbumContent({
                       {row.map((pic, i) => {
                         const n = offset + i;
                         const ratio = aspect(pic);
+                        const picture = photoVariant(pic.src, "medium");
+                        const label = formatPhotoAccessibleLabel(pic, album, n, locale);
                         const values = exif ? exposure(pic.metadata, locale) : [];
                         return (
                           <button
@@ -438,19 +457,24 @@ export default function AlbumContent({
                             style={{ flex: `${ratio} 1 0%` }}
                             onClick={() => openViewer(n)}
                             aria-haspopup="dialog"
+                            aria-label={picture ? undefined : label}
                           >
-                            <ProtectedImage
-                              src={pic.src.medium}
-                              alt={formatPhotoAccessibleLabel(pic, album, n, locale)}
-                              sources={{ medium: pic.src.medium, full: pic.src.full }}
-                              sizes={
-                                row.length === 1
-                                  ? "(max-width: 700px) 94vw, 65vw"
-                                  : "(max-width: 700px) 60vw, 42vw"
-                              }
-                              style={{ aspectRatio: String(ratio) }}
-                              className={s.image}
-                            />
+                            {picture ? (
+                              <ProtectedImage
+                                src={picture.src}
+                                alt={label}
+                                sources={{ medium: picture.sources.medium, full: picture.sources.full }}
+                                sizes={
+                                  row.length === 1
+                                    ? "(max-width: 700px) 94vw, 65vw"
+                                    : "(max-width: 700px) 60vw, 42vw"
+                                }
+                                style={{ aspectRatio: String(ratio) }}
+                                className={s.image}
+                              />
+                            ) : (
+                              <span className={s.missingPhoto} style={{ aspectRatio: String(ratio) }} />
+                            )}
                             <span className={s.legend}>
                               <span>
                                 {pad(n + 1)}
@@ -484,7 +508,7 @@ export default function AlbumContent({
       </main>
       {panel && (
         <div
-          ref={overlay}
+          ref={dialog}
           className={s.overlay}
           role="dialog"
           aria-modal={viewer ? undefined : true}
@@ -499,44 +523,48 @@ export default function AlbumContent({
               {t("lightbox", "close")}　×
             </button>
           </div>
-          {panel === "map" ? (
-            <div className={pins.length > 0 ? s.atlas : undefined}>
-              {pins.length > 0 && (
-                <div>
-                  <JourneyMap atlas={atlas} active={active} labels={labels} select={jump} />
-                  <AtlasCredits />
+          <div className={s.panelBody} ref={overlay}>
+            {panel === "map" ? (
+              <div className={pins.length > 0 ? s.atlas : undefined}>
+                {pins.length > 0 && (
+                  <div>
+                    <JourneyMap atlas={atlas} active={active} labels={labels} select={jump} />
+                    <AtlasCredits />
+                  </div>
+                )}
+                <div className={s.stops}>
+                  {order.map((item, i) => (
+                    <button key={i} onClick={() => jump(i)} aria-current={active === i ? "step" : undefined}>
+                      <span>{pad(i + 1)}</span>
+                      {labels[i]}
+                      <span>{photoCount(item.photos.length)}</span>
+                    </button>
+                  ))}
                 </div>
-              )}
-              <div className={s.stops}>
-                {order.map((item, i) => (
-                  <button key={i} onClick={() => jump(i)} aria-current={active === i ? "step" : undefined}>
-                    <span>{pad(i + 1)}</span>
-                    {labels[i]}
-                    <span>{photoCount(item.photos.length)}</span>
-                  </button>
-                ))}
               </div>
-            </div>
-          ) : (
-            <div className={s.tiles}>
-              {sequence.map((pic, i) => (
-                <button
-                  key={pic.id}
-                  onClick={(event) => {
-                    panelFocus.current = event.currentTarget;
-                    gridReturn.current = { scrollTop: overlay.current?.scrollTop ?? 0 };
-                    openViewer(i);
-                  }}
-                  aria-haspopup="dialog"
-                >
-                  <ProtectedImage
-                    src={pic.src.thumb || pic.src.medium}
-                    alt={formatPhotoAccessibleLabel(pic, album, i, locale)}
-                  />
-                </button>
-              ))}
-            </div>
-          )}
+            ) : (
+              <div className={s.tiles}>
+                {sequence.map((pic, i) => {
+                  const picture = photoVariant(pic.src, "thumb");
+                  const label = formatPhotoAccessibleLabel(pic, album, i, locale);
+                  return (
+                    <button
+                      key={pic.id}
+                      onClick={(event) => {
+                        panelFocus.current = event.currentTarget;
+                        gridReturn.current = { scrollTop: overlay.current?.scrollTop ?? 0 };
+                        openViewer(i);
+                      }}
+                      aria-haspopup="dialog"
+                      aria-label={picture ? undefined : label}
+                    >
+                      {picture ? <ProtectedImage src={picture.src} alt={label} /> : <span className={s.missingPhoto} />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
       {viewer && (

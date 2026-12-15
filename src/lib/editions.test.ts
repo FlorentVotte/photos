@@ -76,9 +76,11 @@ describe("Revue editions", () => {
     expect(chapterPreviewImage({ ...chapter, coverPhoto: picture("valid", "/medium.jpg", "") }))
       .toEqual({ medium: "/medium.jpg", full: undefined });
     expect(chapterPreviewImage({ ...chapter, photos: [] })).toBeUndefined();
+    const thumbOnly = { ...picture("thumb", "", ""), src: { thumb: "/thumb.jpg", medium: "", full: "" } };
+    expect(chapterPreviewImage({ ...chapter, photos: [thumbOnly] })).toEqual({ thumb: "/thumb.jpg" });
   });
 
-  it("uses a full-only teaser as its image src and omits a teaser without a source", () => {
+  it("uses full-only and thumb-only teasers and omits a teaser without a source", () => {
     const markup = renderToStaticMarkup(jsx(LocaleProvider, {
       initialLocale: "fr",
       children: createElement(HomeExperience, {
@@ -87,13 +89,15 @@ describe("Revue editions", () => {
         previews: [
           { number: 1, title: "Stop", image: { medium: "", full: "/full.jpg" } },
           { number: 2, title: "Other stop", image: { medium: "", full: "" } },
+          { number: 3, title: "Last stop", image: { thumb: "/thumb.jpg" } },
         ],
-        chapterCount: 2,
+        chapterCount: 3,
       }),
     }));
 
-    expect(markup.match(/<img[^>]*>/g)).toHaveLength(1);
+    expect(markup.match(/<img[^>]*>/g)).toHaveLength(2);
     expect(markup).toContain('src="/full.jpg"');
+    expect(markup).toContain('src="/thumb.jpg"');
     expect(markup).toContain('href="/album/first#chapter-2"');
   });
 

@@ -1,4 +1,5 @@
 import type { Album, Chapter } from "./types";
+import { photoVariant, type PhotoSources } from "./photo-display";
 
 export interface Edition {
   album: Album;
@@ -14,10 +15,12 @@ export function numberedEditions(albums: Album[]): Edition[] {
   }));
 }
 
-export function chapterPreviewImage(chapter: Chapter): { medium?: string; full?: string } | undefined {
+export function chapterPreviewImage(chapter: Chapter): PhotoSources | undefined {
   for (const photo of [chapter.coverPhoto, ...chapter.photos]) {
-    const medium = photo?.src.medium.trim() || undefined;
-    const full = photo?.src.full.trim() || undefined;
-    if (medium || full) return { medium, full };
+    const image = photoVariant(photo?.src, "medium");
+    if (image) {
+      const { thumb, medium, full } = image.sources;
+      return medium || full ? { medium, full } : { thumb };
+    }
   }
 }

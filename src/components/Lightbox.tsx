@@ -9,7 +9,7 @@ import { dateLabel, exposure, pad } from "@/lib/revue";
 import s from "./revue/Viewer.module.css";
 import { useBodyScrollLock, useLightboxKeyboard, useModalFocus, usePinchZoom, useSlideshow } from "@/hooks";
 import { resolveProjectedSwipe } from "@/lib/gesture-utils";
-import { formatPhotoAccessibleLabel } from "@/lib/photo-display";
+import { formatPhotoAccessibleLabel, photoVariant } from "@/lib/photo-display";
 
 /**
  * Apple's "move" spring: critically damped, response 0.4. No overshoot,
@@ -76,8 +76,8 @@ export default function Lightbox({
   const x = useMotionValue(0);
 
   const currentPhoto = photos[currentIndex];
-  const src = currentPhoto?.src.full || currentPhoto?.src.medium;
-  const isLoading = loaded !== src;
+  const src = photoVariant(currentPhoto?.src, "full")?.src;
+  const isLoading = !!src && loaded !== src;
 
   const goNext = useCallback(() => {
     if (currentIndex < photos.length - 1) {
@@ -256,30 +256,34 @@ export default function Lightbox({
                       {t("lightbox", "loading")}
                     </p>
                   )}
-                  <motion.img
-                    ref={imageRef}
-                    key={src}
-                    src={src}
-                    alt={imageAlt}
-                    className="max-w-full h-full max-h-[85dvh] [@media(max-height:500px)]:max-h-[72dvh] object-contain select-none"
-                    style={{ transformOrigin }}
-                    animate={{
-                      scale,
-                      x: position.x,
-                      y: position.y,
-                      opacity: isLoading ? 0 : 1,
-                    }}
-                    transition={{
-                      // No transition while fingers drive the transform — a
-                      // spring there would lag behind the pinch.
-                      default: shouldAnimate ? SETTLE : { duration: 0 },
-                      opacity: { duration: 0.3, ease: "easeOut" },
-                    }}
-                    onLoad={() => setLoaded(src)}
-                    onError={() => setLoaded(src)}
-                    onContextMenu={(e) => e.preventDefault()}
-                    draggable={false}
-                  />
+                  {src ? (
+                    <motion.img
+                      ref={imageRef}
+                      key={src}
+                      src={src}
+                      alt={imageAlt}
+                      className="max-w-full h-full max-h-[85dvh] [@media(max-height:500px)]:max-h-[72dvh] object-contain select-none"
+                      style={{ transformOrigin }}
+                      animate={{
+                        scale,
+                        x: position.x,
+                        y: position.y,
+                        opacity: isLoading ? 0 : 1,
+                      }}
+                      transition={{
+                        // No transition while fingers drive the transform — a
+                        // spring there would lag behind the pinch.
+                        default: shouldAnimate ? SETTLE : { duration: 0 },
+                        opacity: { duration: 0.3, ease: "easeOut" },
+                      }}
+                      onLoad={() => setLoaded(src)}
+                      onError={() => setLoaded(src)}
+                      onContextMenu={(e) => e.preventDefault()}
+                      draggable={false}
+                    />
+                  ) : (
+                    <p role="status">{t("photo", "unavailable")}</p>
+                  )}
                 </motion.div>
               </div>
 

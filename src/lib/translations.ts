@@ -117,6 +117,7 @@ export const translations = {
     capture: { en: "Capture", fr: "Prise de vue" },
     unknownLocation: { en: "Unknown location", fr: "Lieu inconnu" },
     fallbackLabel: { en: "Photo", fr: "Photo" },
+    unavailable: { en: "Photo unavailable", fr: "Photo indisponible" },
     previous: { en: "Previous photo", fr: "Photo précédente" },
     next: { en: "Next photo", fr: "Photo suivante" },
   },

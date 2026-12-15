@@ -177,29 +177,6 @@ export default function PhotoMap({ photos }: PhotoMapProps) {
 
   return (
     <>
-      <style jsx global>{`
-        .custom-marker {
-          background: transparent !important;
-          border: none !important;
-        }
-        .leaflet-popup-content-wrapper {
-          background: var(--color-surface);
-          color: var(--color-text-primary);
-          border-radius: 0;
-          padding: 0;
-          overflow: hidden;
-        }
-        .leaflet-popup-tip {
-          background: var(--color-surface);
-        }
-        .leaflet-popup-content {
-          margin: 0 !important;
-          width: 180px !important;
-        }
-        .leaflet-popup-content p {
-          margin: 0 !important;
-        }
-      `}</style>
       <div className="relative bg-surface-dark">
         <MapContainer
           center={[centerLat, centerLng]}

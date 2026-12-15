@@ -5,6 +5,7 @@ import {
   formatPhotoLocation,
   formatPhotoMetadataDescription,
   formatPhotoShareText,
+  photoVariant,
   wideCoverSources,
 } from "./photo-display";
 
@@ -89,5 +90,29 @@ describe("wideCoverSources", () => {
       full: "/photos/kyoto/full/abc.jpg",
     });
     expect(wideCoverSources("/x.jpg")).toEqual({ medium: "/x.jpg" });
+  });
+});
+
+describe("photoVariant", () => {
+  it("uses the requested variant first and keeps valid responsive paths", () => {
+    const paths = { thumb: "/thumb.jpg", medium: " /medium.jpg ", full: "/full.jpg" };
+    expect(photoVariant(paths, "thumb")?.src).toBe("/thumb.jpg");
+    expect(photoVariant(paths, "medium")).toEqual({
+      src: "/medium.jpg",
+      sources: { ...paths, medium: "/medium.jpg" },
+    });
+    expect(photoVariant(paths, "full")?.src).toBe("/full.jpg");
+  });
+
+  it("uses a full-only photo in the grid and a thumb-only photo in the viewer", () => {
+    expect(photoVariant({ thumb: "", medium: " ", full: "/full.jpg" }, "thumb")?.src).toBe("/full.jpg");
+    expect(photoVariant({ thumb: "/thumb.jpg", medium: "", full: " " }, "full")?.src).toBe("/thumb.jpg");
+    expect(photoVariant({ thumb: "/thumb.jpg", full: "/full.jpg" }, "medium")?.src).toBe("/full.jpg");
+  });
+
+  it("keeps blanks and missing paths out of src and responsive variants", () => {
+    expect(photoVariant({ thumb: "", medium: " ", full: "" }, "medium")).toBeUndefined();
+    expect(photoVariant(undefined, "full")).toBeUndefined();
+    expect(photoVariant({ thumb: "", full: "/full.jpg" }, "thumb")?.sources).toEqual({ full: "/full.jpg" });
   });
 });

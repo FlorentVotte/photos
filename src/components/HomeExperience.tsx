@@ -6,7 +6,7 @@ import ProtectedImage from "./ProtectedImage";
 import { useLocale } from "@/lib/LocaleContext";
 import type { Edition } from "@/lib/editions";
 import type { Album } from "@/lib/types";
-import { wideCoverSources } from "@/lib/photo-display";
+import { photoVariant, wideCoverSources, type PhotoSources } from "@/lib/photo-display";
 import { dateLabel, pad } from "@/lib/revue";
 import s from "./revue/Collection.module.css";
 
@@ -14,7 +14,7 @@ export interface ChapterPreview {
   number: number;
   title: string;
   titleFr?: string;
-  image?: { medium?: string; full?: string };
+  image?: PhotoSources;
 }
 
 interface HomeExperienceProps {
@@ -63,13 +63,13 @@ export default function HomeExperience({ featured, recent, previous, previews, c
           {(previews.length > 0 || previous) && (
             <div className={s.previewRail}>
               {previews.map(({ number, title, titleFr, image }) => {
-                const src = image?.medium || image?.full;
+                const picture = photoVariant(image, "medium");
                 return (
                   <Link key={number} href={`${href}#chapter-${number}`} scroll={false} className={s.preview}>
-                    {src && (
+                    {picture && (
                       <ProtectedImage
-                        src={src}
-                        sources={image}
+                        src={picture.src}
+                        sources={picture.sources}
                         sizes="(min-width: 48rem) 15vw, 42vw"
                         alt=""
                       />

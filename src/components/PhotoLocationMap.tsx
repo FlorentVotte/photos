@@ -54,12 +54,6 @@ export default function PhotoLocationMap({ latitude, longitude, title }: PhotoLo
 
   return (
     <div className="flex flex-col flex-1 min-h-[200px]">
-      <style jsx global>{`
-        .custom-marker {
-          background: transparent !important;
-          border: none !important;
-        }
-      `}</style>
       <MapContainer
         center={[latitude, longitude]}
         zoom={14}
