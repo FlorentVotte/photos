@@ -112,7 +112,9 @@ describe("public UI regressions", () => {
     const reader = source("components/AlbumContent.tsx");
     expect(reader).not.toContain("data-long={!!description");
     expect(reader).toContain("side.offsetHeight");
-    expect(source("components/revue/Reader.module.css")).toContain(":has(.front :focus-visible)");
+    const css = source("components/revue/Reader.module.css");
+    expect(css).toContain(":has(.front :focus-visible)");
+    expect(css).toMatch(/\.front\s*\{[^}]*opacity: calc\(1 - var\(--cover-progress\) \* 1\.7\)/);
   });
 
   it("shows a viewer date on small screens and preserves direct photo links outside albums", () => {

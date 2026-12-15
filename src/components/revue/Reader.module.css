@@ -35,7 +35,7 @@
   display: flex; width: 55%; flex-direction: column; justify-content: space-between;
   height: 100%; padding: min(5svh,4vw) var(--edge) min(4svh,3vw);
   transform: translateX(calc(-24% * var(--cover-progress)));
-  opacity: calc(1 - var(--progress) * 1.7);
+  opacity: calc(1 - var(--cover-progress) * 1.7);
 }
 .front h1, .side h2, .panelBar h2, .end strong {
   font: 700 clamp(2.4rem,5vw,7.5rem)/.97 var(--font-display);
