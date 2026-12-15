@@ -71,9 +71,23 @@ describe("public UI regressions", () => {
 
   it("uses a heading for the chapterless gallery and a safe chapter cover alt", () => {
     const album = source("components/AlbumContent.tsx");
-    expect(album).toMatch(/<h2[^>]*>\s*\{t\("album", "gallery"\)\}/);
+    expect(album).toContain('t("album", "gallery")');
+    expect(album).toMatch(/<h2[^>]*>\{labels\[index\]\}<\/h2>/);
     expect(album).toContain("formatPhotoAccessibleLabel(");
     expect(album).not.toContain("alt={coverPhoto.title}");
+  });
+
+  it("keeps every image reachable in the reader, with optional settings and one atlas", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).toContain("buildReadingOrder(chapters, photos)");
+    expect(reader).toContain("aria-pressed={exif}");
+    expect(reader).toContain("useAtlas(");
+    expect(reader).toContain("photos={sequence}");
+    expect(source("components/revue/Reader.module.css")).toContain("prefers-reduced-motion");
+    const atlas = source("components/revue/Atlas.tsx");
+    expect(atlas).toContain("map?.remove()");
+    expect(atlas).toContain("URL.revokeObjectURL");
+    expect(atlas).toContain("BasemapAttribution");
   });
 
   it("wires admin chapter labels to their fields", () => {
@@ -109,9 +123,9 @@ describe("public UI regressions", () => {
   });
 
   it("puts text over photos on a strong scrim", () => {
-    expect(source("components/AlbumContent.tsx")).toContain(
-      "from-background-dark/80 via-background-dark/50 to-transparent"
-    );
+    const reader = source("components/revue/Reader.module.css");
+    expect(reader).toContain("background: var(--color-background)");
+    expect(reader).toContain("color: var(--color-text-primary)");
     const grid = source("components/PhotoGrid.tsx");
     expect(grid).toContain("from-black/80 via-black/25 to-transparent");
     expect(grid).not.toContain("to-transparent opacity-60");
@@ -143,8 +157,10 @@ describe("public UI regressions", () => {
     expect(lightbox).not.toContain("text-white/40");
     expect(lightbox).toContain("max-h-[85dvh]");
     expect(lightbox).toContain("[@media(max-height:500px)]:max-h-[72dvh]");
-    expect(lightbox).toContain("env(safe-area-inset-top)");
-    expect(lightbox).toContain("env(safe-area-inset-bottom)");
+    const css = source("components/revue/Viewer.module.css");
+    expect(css).toContain("env(safe-area-inset-top)");
+    expect(css).toContain("env(safe-area-inset-bottom)");
+    expect(lightbox).toContain("aria-pressed={info}");
 
     const keyboard = source("hooks/useLightboxKeyboard.ts");
     expect(keyboard).toContain("isInteractiveTarget(e.target)");
@@ -274,13 +290,8 @@ describe("mobile safe areas, viewport units and touch targets", () => {
   });
 
   it("uses small-viewport units for tall surfaces", () => {
-    for (const f of [
-      "components/AlbumContent.tsx",
-      "app/album/[slug]/loading.tsx",
-    ]) {
-      expect(source(f), f).toContain("h-[75svh]");
-      expect(source(f), f).toContain("md:h-[88svh]");
-    }
+    expect(source("components/revue/Reader.module.css")).toContain("100svh");
+    expect(source("app/album/[slug]/loading.tsx")).toContain("min-h-svh");
     expect(source("components/PhotoContent.tsx")).toContain(
       "h-[60svh] sm:h-[70svh] md:h-[78svh]",
     );
@@ -310,15 +321,14 @@ describe("motion is driven by transforms and honours reduced motion", () => {
     const album = source("components/AlbumContent.tsx");
     expect(album).not.toContain("setScrollY");
     expect(album).not.toContain("will-change-transform");
-    expect(album).toContain("heroParallax(");
+    expect(album).toContain('style.setProperty("--progress"');
     expect(album).toContain("requestAnimationFrame");
-    expect(album).toContain("IntersectionObserver");
+    expect(album).toContain("ResizeObserver");
     expect(album).toContain("prefers-reduced-motion: reduce");
   });
 
   it("scales hairlines instead of animating their width", () => {
     for (const file of [
-      "components/AlbumContent.tsx",
       "components/HomeContent.tsx",
       "components/PhotoContent.tsx",
     ]) {

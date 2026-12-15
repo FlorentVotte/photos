@@ -204,9 +204,13 @@ describe("theme-utils", () => {
         const b = parseInt(color.slice(5, 7), 16);
 
         if (preset.mode === "dark") {
-          expect(r).toBeLessThan(80);
-          expect(g).toBeLessThan(80);
-          expect(b).toBeLessThan(80);
+          // A saturated blue can exceed 80 in one channel while staying very dark.
+          const linear = (channel: number) => {
+            const c = channel / 255;
+            return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+          };
+          const luminance = .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
+          expect(luminance).toBeLessThan(linear(80));
         } else {
           // Light themes should have a bright background (>= 200 on at least two channels)
           const channelsAboveThreshold = [r, g, b].filter((c) => c >= 200).length;

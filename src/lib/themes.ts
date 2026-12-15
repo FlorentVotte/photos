@@ -32,6 +32,23 @@ const NOTO_FONTS: ThemeFonts = {
 };
 
 export const THEME_PRESETS = {
+  revue: {
+    name: "Revue",
+    description: "Navy travel journal with condensed pink headlines",
+    colors: {
+      primary: "#ffb4d7",
+      background: "#151559",
+      surface: "#202069",
+      surfaceBorder: "#626391",
+      textPrimary: "#fffdf6",
+      textMuted: "#d6d8f6",
+    },
+    fonts: {
+      display: "'DIN Condensed', var(--font-anton), Impact, sans-serif",
+      sans: "'Helvetica Neue', Arial, sans-serif",
+    },
+    mode: "dark",
+  },
   // ---------- Original colour-only presets (Noto Serif/Sans) ----------
   "forest-green": {
     name: "Forest Sage",
@@ -177,7 +194,7 @@ export const THEME_PRESETS = {
 
 export type ThemePresetKey = keyof typeof THEME_PRESETS;
 
-export const DEFAULT_THEME: ThemePresetKey = "forest-green";
+export const DEFAULT_THEME: ThemePresetKey = "revue";
 
 export function isValidTheme(theme: string): theme is ThemePresetKey {
   return theme in THEME_PRESETS;

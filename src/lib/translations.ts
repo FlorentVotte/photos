@@ -54,6 +54,25 @@ export const translations = {
     noAlbums: { en: "No albums available", fr: "Aucun album disponible" },
   },
 
+  revue: {
+    album: { en: "Album", fr: "Album" },
+    chapter: { en: "chapter", fr: "chapitre" },
+    chapters: { en: "chapters", fr: "chapitres" },
+    read: { en: "Explore album", fr: "Parcourir l’album" },
+    next: { en: "Next chapter", fr: "Chapitre suivant" },
+    start: { en: "Back to the beginning", fr: "Retour au début" },
+    grid: { en: "Grid", fr: "Grille" },
+    map: { en: "Map", fr: "Carte" },
+    stops: { en: "Travel stops", fr: "Les étapes" },
+    mapUnavailable: { en: "Map unavailable", fr: "Carte indisponible" },
+    openMap: { en: "Expand map", fr: "Agrandir la carte" },
+    play: { en: "Play", fr: "Lecture" },
+    info: { en: "Info", fr: "Infos" },
+    empty: { en: "No photos yet", fr: "Aucune photo pour le moment" },
+    untitled: { en: "Other photos", fr: "Autres photos" },
+    allAlbums: { en: "All albums", fr: "Tous les albums" },
+  },
+
   // Album page
   album: {
     travelDiary: { en: "Travel Diary", fr: "Carnet de voyage" },
