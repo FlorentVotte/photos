@@ -101,7 +101,7 @@
   padding-block: .75rem max(3vw,env(safe-area-inset-bottom));
   scroll-padding-block: .75rem;
 }
-.panelBar h2 { font-size: clamp(2rem,4.2vw,5.25rem); }
+.panelBar h2 { font-size: clamp(2rem,4.2vw,5.25rem); line-height: 1.15; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .panelBar button { white-space: nowrap; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(max(5.5rem,6.5vw),1fr)); gap: .5vw; }
 .tiles button { aspect-ratio: 1; }
