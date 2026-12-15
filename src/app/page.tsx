@@ -1,53 +1,74 @@
 import Header from "@/components/Header";
-import HomeExperience from "@/components/HomeExperience";
+import HomeExperience, { type ChapterPreview } from "@/components/HomeExperience";
 import Footer from "@/components/Footer";
 import { WebsiteStructuredData } from "@/components/StructuredData";
-import { getAlbums, getFeaturedAlbum, getPhotoGeoPoints } from "@/lib/data";
-import { albumMarkers, sortMarkersByDate } from "@/lib/geo-utils";
+import { getAlbums, getChaptersByAlbum, getPhotosByAlbum } from "@/lib/synced-data";
+import { chapterPreviewImage, numberedEditions } from "@/lib/editions";
+import { buildReadingOrder, coverPreviews } from "@/lib/revue";
+import type { Album } from "@/lib/types";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://photos.votte.eu";
 
-// Force dynamic to always fetch fresh data
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  let featuredAlbum: Awaited<ReturnType<typeof getFeaturedAlbum>> = undefined;
-  let albums: Awaited<ReturnType<typeof getAlbums>> = [];
-  let photos: Awaited<ReturnType<typeof getPhotoGeoPoints>> = [];
+  let albums: Album[] = [];
+  let previews: ChapterPreview[] = [];
+  let chapterCount = 0;
 
   try {
-    [featuredAlbum, albums, photos] = await Promise.all([
-      getFeaturedAlbum(),
-      getAlbums(),
-      getPhotoGeoPoints(),
-    ]);
+    albums = await getAlbums();
   } catch {
-    // Database may not exist during build
+    // The database may be unavailable during a build.
   }
 
-  const recentAlbums = albums.filter((a) => a.id !== featuredAlbum?.id);
+  const editions = numberedEditions(albums);
+  const selected = editions
+    .filter(({ album }) => album.featured)
+    .sort((a, b) => (b.album.lastSynced ?? "").localeCompare(a.album.lastSynced ?? ""))[0];
+  const index = selected ? editions.indexOf(selected) : 0;
+  const featured = editions[index];
+  const previous = editions[index + 1]?.album;
+  const recent = editions.filter((edition) => edition !== featured);
 
-  // The globe plots one marker per album that has geotagged photos, oldest
-  // first so the travel arcs read chronologically.
-  const markers = sortMarkersByDate(albumMarkers(photos, albums));
+  if (featured) {
+    try {
+      const photos = await getPhotosByAlbum(featured.album.id);
+      const chapters = await getChaptersByAlbum(featured.album.slug, photos);
+      // Match the corresponding anchor indices after empty and duplicate chapters are removed.
+      const order = buildReadingOrder(chapters, photos).filter((chapter) => chapter.id !== "gallery");
+      chapterCount = order.length;
+      previews = coverPreviews(chapterCount).map((index) => {
+        const chapter = order[index];
+        return {
+          number: index + 1,
+          title: chapter.title,
+          titleFr: chapter.titleFr,
+          image: chapterPreviewImage(chapter),
+        };
+      });
+    } catch {
+      // The cover and other album links still work if chapter previews are unavailable.
+    }
+  }
 
   return (
-    <div className="relative flex h-auto min-h-svh w-full flex-col overflow-x-hidden">
+    <div className="relative flex min-h-svh w-full flex-col">
       <WebsiteStructuredData
         name="Regards Perdus - Photo Portfolio"
         description="Capturing the fleeting moments between departures and arrivals. A visual journey through the world."
         url={SITE_URL}
       />
       <Header />
-
       <main id="main" tabIndex={-1} className="flex flex-1 flex-col">
         <HomeExperience
-          featuredAlbum={featuredAlbum}
-          recentAlbums={recentAlbums}
-          markers={markers}
+          featured={featured}
+          recent={recent}
+          previous={previous && { slug: previous.slug, title: previous.title }}
+          previews={previews}
+          chapterCount={chapterCount}
         />
       </main>
-
       <Footer />
     </div>
   );

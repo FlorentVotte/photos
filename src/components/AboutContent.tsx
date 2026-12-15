@@ -25,6 +25,7 @@ interface SocialLinks {
 
 interface AboutContentProps {
   photographerName: string;
+  hasPortrait: boolean;
   gear: {
     cameras: GearItem[];
     lenses: GearItem[];
@@ -56,6 +57,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 export default function AboutContent({
   photographerName,
+  hasPortrait,
   gear,
   journeyStats,
   socialLinks,
@@ -70,7 +72,7 @@ export default function AboutContent({
     <main id="main" tabIndex={-1} className="flex-1 px-6 pt-20 pb-12 md:px-12 md:pt-28">
       <div className="mx-auto max-w-[1100px]">
         {/* Header — name, role, bio, portrait */}
-        <section className="grid grid-cols-1 gap-12 md:grid-cols-[1fr_280px] md:gap-16">
+        <section className={hasPortrait ? "grid grid-cols-1 gap-12 md:grid-cols-[1fr_280px] md:gap-16" : undefined}>
           <div className="flex flex-col gap-6">
             <p className="font-sans text-eyebrow uppercase text-text-muted">
               {t("about", "title")}
@@ -106,15 +108,17 @@ export default function AboutContent({
             )}
           </div>
 
-          <div className="relative aspect-[4/5] w-full max-w-[280px] overflow-hidden md:justify-self-end">
-            <Image
-              src="/portrait.jpg"
-              alt={photographerName}
-              fill
-              className="object-cover grayscale-[0.15]"
-              priority
-            />
-          </div>
+          {hasPortrait && (
+            <div className="relative aspect-[4/5] w-full max-w-[280px] overflow-hidden md:justify-self-end">
+              <Image
+                src="/portrait.jpg"
+                alt={photographerName}
+                fill
+                className="object-cover grayscale-[0.15]"
+                priority
+              />
+            </div>
+          )}
         </section>
 
         <hr className="my-20 border-t border-surface-border" />

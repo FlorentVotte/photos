@@ -6,7 +6,7 @@ export const translations = {
     home: { en: "Home", fr: "Accueil" },
     albums: { en: "Albums", fr: "Albums" },
     search: { en: "Search", fr: "Recherche" },
-    map: { en: "Map", fr: "Carte" },
+    map: { en: "World map", fr: "Carte du monde" },
     about: { en: "About", fr: "À propos" },
     openMenu: { en: "Open menu", fr: "Ouvrir le menu" },
     closeMenu: { en: "Close menu", fr: "Fermer le menu" },
@@ -18,6 +18,9 @@ export const translations = {
 
   // Homepage
   home: {
+    visitJourney: { en: "See the journey", fr: "Voir le voyage" },
+    previousJourney: { en: "Previous journey", fr: "Voyage précédent" },
+    moreJourneys: { en: "More journeys", fr: "Autres voyages" },
     featuredStory: { en: "Featured Story", fr: "À la une" },
     viewAlbum: { en: "View Album", fr: "Voir l'album" },
     quote: {
@@ -44,7 +47,16 @@ export const translations = {
 
   // Albums archive page
   albums: {
-    title: { en: "All Albums", fr: "Tous les albums" },
+    title: { en: "The albums", fr: "Les albums" },
+    allYears: { en: "All years", fr: "Toutes les années" },
+    undated: { en: "Undated", fr: "Sans date" },
+    covers: { en: "Covers", fr: "Couvertures" },
+    list: { en: "List", fr: "Liste" },
+    yearFilter: { en: "Filter by year", fr: "Filtrer par année" },
+    viewMode: { en: "Album display", fr: "Affichage des albums" },
+    openAlbum: { en: "Open album", fr: "Ouvrir l’album" },
+    coverUnavailable: { en: "Cover unavailable", fr: "Couverture indisponible" },
+    onePhoto: { en: "photo", fr: "photo" },
     subtitle: {
       en: "Photo albums documenting travels and visual stories from around the world.",
       fr: "Albums photos documentant voyages et récits visuels à travers le monde.",
@@ -52,6 +64,26 @@ export const translations = {
     albumCount: { en: "albums", fr: "albums" },
     photoCount: { en: "photos", fr: "photos" },
     noAlbums: { en: "No albums available", fr: "Aucun album disponible" },
+  },
+
+  revue: {
+    album: { en: "Album", fr: "Album" },
+    chapter: { en: "chapter", fr: "chapitre" },
+    chapters: { en: "chapters", fr: "chapitres" },
+    read: { en: "Explore album", fr: "Parcourir l’album" },
+    next: { en: "Next chapter", fr: "Chapitre suivant" },
+    start: { en: "Back to the beginning", fr: "Retour au début" },
+    grid: { en: "Grid", fr: "Grille" },
+    map: { en: "Map", fr: "Carte" },
+    stopsLabel: { en: "Stops", fr: "Étapes" },
+    stops: { en: "Travel stops", fr: "Les étapes" },
+    mapUnavailable: { en: "Map unavailable", fr: "Carte indisponible" },
+    openMap: { en: "Expand map", fr: "Agrandir la carte" },
+    play: { en: "Play", fr: "Lecture" },
+    info: { en: "Info", fr: "Infos" },
+    empty: { en: "No photos yet", fr: "Aucune photo pour le moment" },
+    untitled: { en: "Other photos", fr: "Autres photos" },
+    allAlbums: { en: "All albums", fr: "Tous les albums" },
   },
 
   // Album page
@@ -85,6 +117,7 @@ export const translations = {
     capture: { en: "Capture", fr: "Prise de vue" },
     unknownLocation: { en: "Unknown location", fr: "Lieu inconnu" },
     fallbackLabel: { en: "Photo", fr: "Photo" },
+    unavailable: { en: "Photo unavailable", fr: "Photo indisponible" },
     previous: { en: "Previous photo", fr: "Photo précédente" },
     next: { en: "Next photo", fr: "Photo suivante" },
   },

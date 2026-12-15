@@ -462,3 +462,29 @@ img {
   color: var(--color-text-muted);
   opacity: 0.6;
 }
+
+.leaflet-container .custom-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-container .leaflet-popup-content-wrapper {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  border-radius: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.leaflet-container .leaflet-popup-tip {
+  background: var(--color-surface);
+}
+
+.leaflet-container .leaflet-popup-content {
+  margin: 0 !important;
+  width: 180px !important;
+}
+
+.leaflet-container .leaflet-popup-content p {
+  margin: 0 !important;
+}

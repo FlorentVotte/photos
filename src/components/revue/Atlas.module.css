@@ -1,0 +1,32 @@
+.pending, .map {
+  position: relative; display: grid; width: 100%; aspect-ratio: 5 / 3;
+  color: var(--color-text-muted); place-items: center;
+}
+.pending { font-size: .82rem; }
+.land { width: 100%; height: 100%; filter: url(#revue-sea); clip-path: inset(1px); }
+:global([data-theme-mode="light"]) .land { filter: grayscale(1); mix-blend-mode: multiply; }
+.dot, .target {
+  position: absolute; transform: translate(-50%,-50%); display: grid;
+  place-items: center; font: bold .8rem/1 ui-monospace, monospace;
+}
+.dot, .target span {
+  width: clamp(.35rem,.67vw,.65rem); aspect-ratio: 1; background: var(--color-background);
+  color: var(--color-text-primary); border: 1px solid currentColor; border-radius: 50%;
+}
+.target { width: 44px; height: 44px; }
+.map .target span { display: grid; place-items: center; width: clamp(1.45rem,2.7vw,2.8rem); font-size: clamp(.75rem,1.3vw,1.35rem); }
+.active, .target[aria-current] span, .target:is(:hover,:focus-visible) span {
+  color: var(--color-background); background: var(--color-primary); border: 2px solid currentColor;
+  box-shadow: 0 0 0 1px var(--color-text-primary);
+}
+.active { width: clamp(1.2rem,2vw,2.125rem); font-size: clamp(.6875rem,1.12vw,1.25rem); z-index: 1; }
+.expand { position: absolute; right: 0; top: .15rem; }
+.rights { position: absolute; bottom: .1rem; right: 0; font-size: clamp(.55rem,.86vw,.75rem); }
+.credits { display: flex; justify-content: flex-end; color: var(--color-text-muted); font: .625rem/1.6 var(--font-sans); gap: .35rem; }
+.credits a { text-decoration: underline; }
+@media (max-width: 700px) {
+  .map .active { width: 1rem; font-size: .56rem; }
+  .expand { display: none; }
+  .rights { top: 0; bottom: auto; font-size: .5rem; }
+  .pending { font-size: .7rem; }
+}

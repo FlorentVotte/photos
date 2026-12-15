@@ -73,7 +73,7 @@ export async function getPhotoById(id: string): Promise<Photo | undefined> {
 }
 
 // Get chapters for an album
-export async function getChaptersByAlbum(albumSlug: string): Promise<Chapter[]> {
+export async function getChaptersByAlbum(albumSlug: string, albumPhotos?: Photo[]): Promise<Chapter[]> {
   const album = await prisma.album.findUnique({
     where: { slug: albumSlug },
     include: {
@@ -86,7 +86,7 @@ export async function getChaptersByAlbum(albumSlug: string): Promise<Chapter[]> 
   if (!album || !album.chapters.length) return [];
 
   // Get all photos for this album
-  const photos = await getPhotosByAlbum(album.id);
+  const photos = albumPhotos ?? await getPhotosByAlbum(album.id);
   const photoMap = new Map(photos.map((p) => [p.id, p]));
 
   return album.chapters.map((c) => {

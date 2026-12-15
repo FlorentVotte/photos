@@ -1,3 +1,5 @@
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AboutContent from "@/components/AboutContent";
@@ -19,11 +21,14 @@ export default async function AboutPage() {
     getJourneyStats(),
   ]);
 
+  const portrait = statSync(join(process.cwd(), "public", "portrait.jpg"), { throwIfNoEntry: false });
+
   return (
     <div className="relative flex min-h-svh w-full flex-col bg-background-dark">
       <Header />
       <AboutContent
         photographerName={siteConfig.photographerName}
+        hasPortrait={portrait?.isFile() ?? false}
         gear={gear}
         journeyStats={journeyStats}
         socialLinks={siteConfig.socialLinks}

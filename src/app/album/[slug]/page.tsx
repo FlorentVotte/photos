@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AlbumContent from "@/components/AlbumContent";
 import { ImageGalleryStructuredData, BreadcrumbStructuredData } from "@/components/StructuredData";
@@ -100,9 +99,10 @@ export default async function AlbumPage({ params }: Props) {
         ]}
       />
 
-      <Header />
-
       <AlbumContent
+        key={album.id}
+        edition={Math.max(1, albums.length - Math.max(0, currentIndex))}
+        total={Math.max(1, albums.length)}
         album={album}
         chapters={chapters}
         photos={photos}
