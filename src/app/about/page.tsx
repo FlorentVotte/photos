@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AboutContent from "@/components/AboutContent";
@@ -24,6 +26,7 @@ export default async function AboutPage() {
       <Header />
       <AboutContent
         photographerName={siteConfig.photographerName}
+        hasPortrait={existsSync(join(process.cwd(), "public", "portrait.jpg"))}
         gear={gear}
         journeyStats={journeyStats}
         socialLinks={siteConfig.socialLinks}

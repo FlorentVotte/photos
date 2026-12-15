@@ -150,7 +150,7 @@ export default async function RootLayout({
   const initialCSSVars = generateThemeCSSVars(theme);
 
   return (
-    <html lang={locale} className={fontVariableClasses} data-theme-mode={mode} style={{ colorScheme: mode }}>
+    <html lang={locale} className={fontVariableClasses} data-scroll-behavior="smooth" data-theme-mode={mode} style={{ colorScheme: mode }}>
       <head>
         {/* Inject theme CSS variables inline for SSR - prevents flash */}
         <style nonce={nonce} dangerouslySetInnerHTML={{

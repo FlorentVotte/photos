@@ -1,91 +1,64 @@
-import Link from "next/link";
-import type { CSSProperties, Ref } from "react";
-import type { Album } from "@/lib/types";
-import ProtectedImage from "./ProtectedImage";
-import { coverSources, wideCoverSources } from "@/lib/photo-display";
+"use client";
 
-interface AlbumCardProps {
-  album: Album;
-  variant?: "default" | "large" | "portrait" | "square";
-  featuredLabel?: string;
-  /** Lit up while this album is the one under the pointer on the home globe. */
-  highlighted?: boolean;
-  /** Forwarded so callers can observe the card itself — it is the grid item, so
-      a wrapper would take over its column span and aspect ratio. */
-  ref?: Ref<HTMLAnchorElement>;
-  className?: string;
-  style?: CSSProperties;
-}
+import Link from "next/link";
+import { useId } from "react";
+import type { Edition } from "@/lib/editions";
+import { useLocale } from "@/lib/LocaleContext";
+import { wideCoverSources } from "@/lib/photo-display";
+import { dateLabel, pad } from "@/lib/revue";
+import ProtectedImage from "./ProtectedImage";
+import s from "./revue/Collection.module.css";
 
 export default function AlbumCard({
-  album,
-  variant = "default",
-  featuredLabel,
-  highlighted = false,
-  ref,
-  className = "",
-  style,
-}: AlbumCardProps) {
-  const variantClasses = {
-    default: "col-span-1 aspect-square",
-    large: "col-span-1 lg:col-span-2 aspect-video md:aspect-auto md:h-auto md:min-h-[400px]",
-    portrait: "col-span-1 aspect-[4/5] lg:aspect-auto",
-    square: "col-span-1 aspect-square",
-  };
-
-  const isLarge = variant === "large";
-  // The thumb is a square crop, so only square cards may use it.
-  const isSquare = variant === "default" || variant === "square";
+  edition,
+  colorIndex,
+  heading = "h2",
+  list = false,
+}: {
+  edition: Edition;
+  colorIndex: number;
+  heading?: "h2" | "h3";
+  list?: boolean;
+}) {
+  const { album, number } = edition;
+  const { locale, t } = useLocale();
+  const id = useId();
+  const Heading = heading;
+  const longestWord = Math.max(...album.title.split(/\s+/).map((word) => word.length));
+  const size = longestWord > 11 ? "small" : album.title.length > 6 ? "medium" : "large";
 
   return (
-    <Link
-      ref={ref}
-      href={`/album/${album.slug}`}
-      style={style}
-      className={`group relative overflow-hidden cursor-pointer ${variantClasses[variant]} ${className}`}
-    >
-      <ProtectedImage
-        alt=""
-        src={album.coverImage}
-        sources={isSquare ? coverSources(album.coverImage) : wideCoverSources(album.coverImage)}
-        sizes={
-          isLarge
-            ? "(min-width: 1024px) 66vw, 100vw"
-            : "(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-        }
-        loading="lazy"
-        className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.04]"
-      />
-
-      {/* Stronger scrim for legibility on bright cover images */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/0" />
-
-      {/* Marker link: fades in when the home globe points at this album. */}
-      <div
-        aria-hidden="true"
-        className={`gh-card-glow pointer-events-none absolute inset-0 border border-primary transition-opacity duration-[250ms] ease-out ${
-          highlighted ? "opacity-100" : "opacity-0"
-        }`}
-      />
-
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-5 md:p-6 [text-shadow:0_1px_8px_rgba(0,0,0,0.35)]">
-        {isLarge && featuredLabel && (
-          <p className="mb-1 inline-flex w-fit items-center gap-2 font-sans text-[0.6875rem] uppercase tracking-[0.32em] text-primary">
-            <span aria-hidden="true" className="h-px w-6 bg-primary" />
-            {featuredLabel}
-          </p>
+    <li className={s.card} data-color={colorIndex % 3}>
+      <Link
+        href={`/album/${album.slug}`}
+        className={list ? s.listEntry : s.coverEntry}
+        aria-labelledby={id}
+      >
+        <div className={s.coverBand}>
+          <div className={s.coverMeta}>
+            <strong>N° {pad(number)}</strong>
+            <span>{dateLabel(album.date, locale, "month") || t("albums", "undated")}</span>
+          </div>
+          <Heading id={id} className={s.coverTitle} data-size={size}>{album.title}</Heading>
+        </div>
+        {!list && (
+          <div className={s.cardImage}>
+            {album.coverImage ? (
+              <ProtectedImage
+                src={album.coverImage}
+                sources={wideCoverSources(album.coverImage)}
+                sizes="(min-width: 62rem) 31vw, (min-width: 36rem) 47vw, 94vw"
+                alt=""
+                loading="lazy"
+              />
+            ) : <span>{t("albums", "coverUnavailable")}</span>}
+          </div>
         )}
-        <h3
-          className={`text-foreground font-display font-semibold leading-tight tracking-tight ${
-            isLarge ? "text-3xl md:text-4xl" : "text-xl md:text-2xl"
-          }`}
-        >
-          {album.title}
-        </h3>
-        <p className="font-sans text-label uppercase tracking-[0.22em] text-white/80">
-          {album.location} <span className="text-white/40">·</span> {album.date}
-        </p>
-      </div>
-    </Link>
+        <div className={s.coverCaption}>
+          <span>{album.location}</span>
+          <strong>{t("albums", "openAlbum")} <span aria-hidden="true">↗</span></strong>
+        </div>
+      </Link>
+    </li>
   );
 }

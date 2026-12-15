@@ -1,85 +1,64 @@
 "use client";
 
+import { useState } from "react";
 import AlbumCard from "./AlbumCard";
+import { numberedEditions } from "@/lib/editions";
 import { useLocale } from "@/lib/LocaleContext";
+import type { Album } from "@/lib/types";
+import s from "./revue/Collection.module.css";
 
-interface Album {
-  id: string;
-  slug: string;
-  title: string;
-  subtitle?: string;
-  description?: string;
-  location: string;
-  date: string;
-  coverImage: string;
-  photoCount: number;
-  featured?: boolean;
-}
-
-interface AlbumsContentProps {
-  albums: Album[];
-}
-
-export default function AlbumsContent({ albums }: AlbumsContentProps) {
+export default function AlbumsContent({ albums }: { albums: Album[] }) {
   const { t } = useLocale();
-
-  const albumsByYear = albums.reduce((acc, album) => {
-    const yearMatch = album.date.match(/\d{4}/);
-    const year = yearMatch ? yearMatch[0] : "Other";
-    if (!acc[year]) acc[year] = [];
-    acc[year].push(album);
-    return acc;
-  }, {} as Record<string, Album[]>);
-
-  const sortedYears = Object.keys(albumsByYear).sort((a, b) => {
-    if (a === "Other") return 1;
-    if (b === "Other") return -1;
-    return parseInt(b) - parseInt(a);
-  });
+  const [year, setYear] = useState<string | null>(null);
+  const [list, setList] = useState(false);
+  const editions = numberedEditions(albums);
+  const years = [...new Set(editions.map((edition) => edition.year))].sort().reverse();
+  const filtered = year === null ? editions : editions.filter((edition) => edition.year === year);
 
   return (
-    <main id="main" tabIndex={-1} className="flex-1 px-6 pt-20 pb-20 md:px-12 md:pt-28">
-      <div className="mx-auto max-w-[1200px]">
-        <header className="mb-20 max-w-2xl">
-          <h1 className="font-display text-4xl md:text-5xl font-semibold leading-tight tracking-tight text-foreground">
-            {t("albums", "title")}
-          </h1>
-          <p className="mt-6 font-sans text-base text-text-muted leading-relaxed">
-            {t("albums", "subtitle")}
-          </p>
-        </header>
-
-        {sortedYears.map((year) => {
-          const yearAlbums = albumsByYear[year];
-          // Avoid lonely orphan rows: when a year has exactly 4 albums, use a
-          // balanced 2×2 layout instead of 3-col-with-orphan.
-          const gridClass =
-            yearAlbums.length === 4
-              ? "grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6"
-              : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6";
-          return (
-            <section key={year} className="mb-20 last:mb-0">
-              <div className="mb-8 flex items-baseline gap-6">
-                <h2 className="font-sans text-eyebrow uppercase text-text-muted">
-                  {year}
-                </h2>
-                <div className="h-px flex-1 bg-surface-border" />
-              </div>
-              <div className={gridClass}>
-                {yearAlbums.map((album) => (
-                  <AlbumCard key={album.id} album={album} variant="square" />
-                ))}
-              </div>
-            </section>
-          );
-        })}
-
-        {albums.length === 0 && (
-          <div className="py-20 text-center font-sans text-sm text-text-muted">
-            {t("albums", "noAlbums")}
-          </div>
+    <main id="main" tabIndex={-1} className={s.collection}>
+      <header className={s.collectionHeader}>
+        <div className={s.collectionTitle}>
+          <h1>{t("albums", "title")}</h1>
+          <span aria-label={`${albums.length} ${t("albums", "albumCount")}`}>
+            ({albums.length})
+          </span>
+        </div>
+        {albums.length > 0 && (
+          <>
+            <div className={s.yearFilter} role="group" aria-label={t("albums", "yearFilter")}>
+              <button type="button" aria-pressed={year === null} onClick={() => setYear(null)}>
+                {t("albums", "allYears")}
+              </button>
+              {years.map((option) => (
+                <button key={option} type="button" aria-pressed={year === option} onClick={() => setYear(option)}>
+                  {option || t("albums", "undated")}
+                </button>
+              ))}
+            </div>
+            <div className={s.viewModes} role="group" aria-label={t("albums", "viewMode")}>
+              <button type="button" aria-pressed={!list} onClick={() => setList(false)}>{t("albums", "covers")}</button>
+              <button type="button" aria-pressed={list} onClick={() => setList(true)}>{t("albums", "list")}</button>
+            </div>
+          </>
         )}
-      </div>
+      </header>
+
+      {albums.length ? (
+        <>
+          <p role="status" className="sr-only">{filtered.length} {t("albums", "albumCount")}</p>
+          <ul className={list ? s.editionList : s.coverGrid}>
+            {filtered.map((edition) => (
+              <AlbumCard
+                key={edition.album.id}
+                edition={edition}
+                colorIndex={editions.length - edition.number}
+                list={list}
+              />
+            ))}
+          </ul>
+        </>
+      ) : <p>{t("albums", "noAlbums")}</p>}
     </main>
   );
 }

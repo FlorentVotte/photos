@@ -1,68 +1,103 @@
 "use client";
 
-import { useState } from "react";
-import GlobeHeroSection from "./GlobeHeroSection";
+import Link from "next/link";
 import HomeContent from "./HomeContent";
+import ProtectedImage from "./ProtectedImage";
 import { useLocale } from "@/lib/LocaleContext";
-import type { Album, AlbumMarker } from "@/lib/types";
+import type { Edition } from "@/lib/editions";
+import type { Album, Photo } from "@/lib/types";
+import { wideCoverSources } from "@/lib/photo-display";
+import { dateLabel, pad } from "@/lib/revue";
+import s from "./revue/Collection.module.css";
 
-interface HomeExperienceProps {
-  featuredAlbum?: Album;
-  recentAlbums: Album[];
-  markers: AlbumMarker[];
+export interface ChapterPreview {
+  number: number;
+  title: string;
+  titleFr?: string;
+  image?: Pick<Photo["src"], "medium" | "full">;
 }
 
-/**
- * Owns the one piece of state the hero and the album grid share: which album is
- * currently under the pointer. A globe marker or a hero index row sets it, and
- * the matching card in Recent Albums lights up — which is why both sections sit
- * inside a single client component rather than being composed separately in
- * page.tsx.
- */
-export default function HomeExperience({
-  featuredAlbum,
-  recentAlbums,
-  markers,
-}: HomeExperienceProps) {
-  const { t } = useLocale();
-  const [activeSlug, setActiveSlug] = useState<string | null>(null);
+interface HomeExperienceProps {
+  featured?: Edition;
+  recent: Edition[];
+  previous?: Pick<Album, "slug" | "title">;
+  previews: ChapterPreview[];
+  chapterCount: number;
+}
 
-  // Clearing is conditional on the slug still being the active one. A pointer
-  // moving from an index row onto that album's globe marker fires the marker's
-  // pointerenter before the row's mouseleave — the browser dispatches every
-  // pointer event ahead of the compatibility mouse events — so an
-  // unconditional clear would wipe out the selection that just arrived.
-  const activate = (slug: string) => setActiveSlug(slug);
-  const deactivate = (slug: string) =>
-    setActiveSlug((current) => (current === slug ? null : current));
+export default function HomeExperience({ featured, recent, previous, previews, chapterCount }: HomeExperienceProps) {
+  const { t, locale } = useLocale();
+  if (!featured) {
+    return (
+      <section className={s.recent}>
+        <h1 className={s.emptyTitle}>Regards Perdus</h1>
+        <p>{t("albums", "noAlbums")}</p>
+      </section>
+    );
+  }
 
-  const kicker = featuredAlbum
-    ? [featuredAlbum.location, featuredAlbum.date].filter(Boolean).join(" — ")
-    : undefined;
-
+  const { album, number } = featured;
+  const href = `/album/${album.slug}`;
   return (
     <>
-      {featuredAlbum && (
-        <GlobeHeroSection
-          title={featuredAlbum.title}
-          kicker={kicker}
-          // The handoff specifies the site tagline here, not the album's own
-          // subtitle — the standfirst stays constant while the headline changes
-          // with the featured album.
-          tagline={t("home", "tagline")}
-          ctaLink={`/album/${featuredAlbum.slug}`}
-          markers={markers}
-          activeSlug={activeSlug}
-          onActivate={activate}
-          onDeactivate={deactivate}
-        />
-      )}
+      <section className={s.featured} aria-labelledby="featured-title">
+        <div className={s.featuredCopy}>
+          <div className={s.featuredMeta}>
+            <span>{t("revue", "album")} {pad(number)} / {pad(recent.length + 1)}</span>
+            <span>{album.location}</span>
+            {album.date && <span>{dateLabel(album.date, locale, "month")}</span>}
+          </div>
 
-      <div className="flex flex-1 justify-center">
-        <div className="flex w-full max-w-[1200px] flex-col px-4 lg:px-8">
-          <HomeContent recentAlbums={recentAlbums} activeSlug={activeSlug} />
+          <h1 id="featured-title" className={s.featuredTitle} data-long={album.title.length > 7 || undefined}>
+            {album.title}
+          </h1>
+
+          <div className={s.featuredAction}>
+            <Link href={href}>{t("home", "visitJourney")} <span aria-hidden="true">↗</span></Link>
+            <p>
+              {chapterCount > 0 && <>{chapterCount} {t("revue", chapterCount === 1 ? "chapter" : "chapters")}, </>}
+              {album.photoCount} {t("albums", album.photoCount === 1 ? "onePhoto" : "photoCount")}
+            </p>
+          </div>
+
+          {(previews.length > 0 || previous) && (
+            <div className={s.previewRail}>
+              {previews.map(({ number, title, titleFr, image }) => (
+                <Link key={number} href={`${href}#chapter-${number}`} scroll={false} className={s.preview}>
+                  {image && (
+                    <ProtectedImage
+                      src={image.medium}
+                      sources={{ medium: image.medium, full: image.full }}
+                      sizes="(min-width: 48rem) 15vw, 42vw"
+                      alt=""
+                    />
+                  )}
+                  <span>{pad(number)} &nbsp; {(locale === "fr" ? titleFr : title) || title || titleFr || t("album", "gallery")}</span>
+                </Link>
+              ))}
+              {previous && (
+                <Link href={`/album/${previous.slug}`} className={s.previous}>
+                  <span>{t("home", "previousJourney")}</span>
+                  <strong>{previous.title} <span aria-hidden="true">→</span></strong>
+                </Link>
+              )}
+            </div>
+          )}
         </div>
-      </div>
+        <div className={s.featuredImage}>
+          {album.coverImage ? (
+            <ProtectedImage
+              src={album.coverImage}
+              sources={wideCoverSources(album.coverImage)}
+              sizes="(min-width: 48rem) 42vw, 100vw"
+              loading="eager"
+              fetchPriority="high"
+              alt=""
+            />
+          ) : <span>{t("albums", "coverUnavailable")}</span>}
+        </div>
+      </section>
+      <HomeContent editions={recent} />
     </>
   );
 }

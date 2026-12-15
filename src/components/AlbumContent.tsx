@@ -201,6 +201,12 @@ export default function AlbumContent({
       if (event.target instanceof Element && event.target.closest('a[href^="/photo/"]')) save();
     };
     const frame = requestAnimationFrame(() => {
+      const chapter = location.hash.match(/^#chapter-(\d+)$/);
+      if (chapter) {
+        const target = sections.current[Number(chapter[1]) - 1];
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: "start", behavior: "instant" });
+      }
       try {
         const saved = sessionStorage.getItem(key);
         if (saved && !location.hash) window.scrollTo({ top: Number(saved), behavior: "instant" });

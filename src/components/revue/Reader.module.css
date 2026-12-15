@@ -1,6 +1,7 @@
 .reader {
   --edge: 3.3vw;
   --bar: clamp(4.5rem,6.6vw,6.4rem);
+  --revue-display: "DIN Condensed", var(--font-anton, Impact), Impact, "Arial Narrow", sans-serif;
   --line: 1px solid var(--color-surface-border);
   --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
   color: var(--color-text-primary); background: var(--color-background);
@@ -38,7 +39,7 @@
   opacity: calc(1 - var(--cover-progress) * 1.7);
 }
 .front h1, .side h2, .panelBar h2, .end strong {
-  font: 700 clamp(2.4rem,5vw,7.5rem)/.97 var(--font-display);
+  font: 700 clamp(2.4rem,5vw,7.5rem)/.97 var(--revue-display);
   letter-spacing: -.022em; color: var(--color-primary); text-transform: uppercase; overflow-wrap: anywhere;
 }
 .front h1 {
