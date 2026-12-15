@@ -63,11 +63,14 @@
 
 .featuredMeta span:first-child { margin-inline-end: auto; }
 
+/* Match the character widths of DIN Condensed and the Anton fallback. */
 .featuredTitle, .collectionTitle h1, .recentHeader h2, .emptyTitle {
   font-family: var(--revue-display);
   font-weight: 700;
   line-height: .96;
-  letter-spacing: -.022em;
+  font-size-adjust: ch-width .372;
+  font-synthesis: none;
+  letter-spacing: -.013em;
   text-transform: uppercase;
   color: var(--color-primary);
   overflow-wrap: anywhere;
@@ -232,7 +235,9 @@
   align-self: start;
   max-width: 100%;
   font: 700 31.7cqw/.81 var(--revue-display);
-  letter-spacing: -.022em;
+  font-size-adjust: ch-width .372;
+  font-synthesis: none;
+  letter-spacing: -.013em;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }

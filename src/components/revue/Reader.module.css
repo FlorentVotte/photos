@@ -38,9 +38,12 @@
   transform: translateX(calc(-24% * var(--cover-progress)));
   opacity: calc(1 - var(--cover-progress) * 1.7);
 }
+/* Match the character widths of DIN Condensed and the Anton fallback. */
 .front h1, .side h2, .panelBar h2, .end strong {
   font: 700 clamp(2.4rem,5vw,7.5rem)/.97 var(--revue-display);
-  letter-spacing: -.022em; color: var(--color-primary); text-transform: uppercase; overflow-wrap: anywhere;
+  font-size-adjust: ch-width .372;
+  font-synthesis: none;
+  letter-spacing: -.013em; color: var(--color-primary); text-transform: uppercase; overflow-wrap: anywhere;
 }
 .front h1 {
   font-size: min(calc(111vw / var(--letters)), 31svh); line-height: .96;
