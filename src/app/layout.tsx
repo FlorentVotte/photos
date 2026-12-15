@@ -150,17 +150,18 @@ export default async function RootLayout({
   const initialCSSVars = generateThemeCSSVars(theme);
 
   return (
-    <html lang={locale} className={fontVariableClasses} data-theme-mode={mode} style={{ colorScheme: mode }}>
+    <html lang={locale} className={fontVariableClasses} data-scroll-behavior="smooth" data-theme-mode={mode} style={{ colorScheme: mode }}>
       <head>
         {/* Inject theme CSS variables inline for SSR - prevents flash */}
         <style nonce={nonce} dangerouslySetInnerHTML={{
           __html: `:root { ${initialCSSVars} }`
         }} />
-        <link rel="icon" href="/favicon.ico" sizes="32x32" />
-        <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16.png" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+        <link rel="icon" href="/favicon.ico?v=revue" type="image/x-icon" sizes="16x16 32x32" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16.png?v=revue" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png?v=revue" />
+        <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=revue" />
+        <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/icon.svg?v=revue" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=revue" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
       </head>

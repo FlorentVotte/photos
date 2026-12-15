@@ -99,6 +99,27 @@ export function formatPhotoMetadataDescription(
   return location ? `Photo from ${location}` : displayTitle;
 }
 
+const variantOrder = {
+  thumb: ["thumb", "medium", "full"],
+  medium: ["medium", "full", "thumb"],
+  full: ["full", "medium", "thumb"],
+} as const;
+
+type PhotoVariant = keyof typeof variantOrder;
+export type PhotoSources = Partial<Record<PhotoVariant, string>>;
+
+export function photoVariant(paths: PhotoSources | undefined, preferred: PhotoVariant) {
+  const sources = {
+    thumb: paths?.thumb?.trim() || undefined,
+    medium: paths?.medium?.trim() || undefined,
+    full: paths?.full?.trim() || undefined,
+  };
+  for (const variant of variantOrder[preferred]) {
+    const src = sources[variant];
+    if (src) return { src, sources };
+  }
+}
+
 const MEDIUM_SEGMENT_RE = /^\/photos\/[^/]+\/medium\/[^/]+$/;
 
 /**

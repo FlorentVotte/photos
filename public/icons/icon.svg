@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0a0a0a"/>
-  <g fill="#f4f4f3" stroke="#0a0a0a" stroke-width="22" stroke-linejoin="round">
-    <rect x="-115" y="-82" width="230" height="165" rx="14" transform="translate(204 218) rotate(-18)"/>
-    <rect x="-115" y="-82" width="230" height="165" rx="14" transform="translate(256 256) rotate(-2)"/>
-    <rect x="-115" y="-82" width="230" height="165" rx="14" transform="translate(312 298) rotate(15)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 16 16">
+  <clipPath id="frame"><rect width="16" height="16" rx="3"/></clipPath>
+  <g clip-path="url(#frame)">
+    <rect width="16" height="16" fill="#151559"/>
+    <circle cx="10.6" cy="5.15" r="2.45" fill="#ffb4d7"/>
+    <path d="M0 10.1 4.85 4.3 9.75 10.65 6 16H0Z" fill="#abaeff"/>
+    <path d="M4.85 4.3 9.75 10.65 5.55 12.5 6.7 9.7Z" fill="#7175cf"/>
+    <path d="M0 14.3 4.5 12 8.4 11 13.5 7.2 16 9.5V16H0Z" fill="#ffb4d7"/>
   </g>
 </svg>

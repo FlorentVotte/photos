@@ -6,6 +6,7 @@ import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 
 import { useLocale } from "@/lib/LocaleContext";
 import { useModalFocus, useScrolled } from "@/hooks";
 import { translations, type Locale } from "@/lib/translations";
+import s from "./revue/Collection.module.css";
 
 interface HeaderProps {
   transparent?: boolean;
@@ -38,8 +39,8 @@ const desktopNavActiveClass =
 const NAV_ITEMS = [
   { href: "/", key: "home" },
   { href: "/albums", key: "albums" },
-  { href: "/search", key: "search" },
   { href: "/map", key: "map" },
+  { href: "/search", key: "search" },
   { href: "/about", key: "about" },
 ] as const;
 
@@ -154,7 +155,8 @@ export default function Header({
       )}
       <header
         data-scrolled={scrolled}
-        className={`scroll-edge sticky top-0 z-50 flex items-center justify-between whitespace-nowrap border-b border-solid border-transparent pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:pb-4 md:pt-[max(1rem,env(safe-area-inset-top))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))] lg:pl-[max(4rem,env(safe-area-inset-left))] lg:pr-[max(4rem,env(safe-area-inset-right))] ${
+        data-home={pathname === "/"}
+        className={`${s.siteHeader} scroll-edge sticky top-0 z-50 flex items-center justify-between whitespace-nowrap ${
           // Lighter material over a hero image, thicker over ordinary content.
           transparent ? "material" : "material-thick"
         } ${
@@ -163,25 +165,16 @@ export default function Header({
           mobileMenuOpen ? "material-passthrough" : ""
         }`}
       >
-        <Link
-          href="/"
-          className="group flex items-baseline gap-2"
-          aria-label={t("nav", "homeLink")}
-        >
-          <span className="text-base sm:text-lg font-semibold leading-none tracking-[0.18em] uppercase">
-            Regards
-          </span>
-          <span className="text-base sm:text-lg font-light leading-none tracking-[0.18em] uppercase text-text-muted group-hover:text-foreground transition-colors">
-            Perdus
-          </span>
+        <Link href="/" className={s.wordmark} aria-label={t("nav", "homeLink")}>
+          Regards Perdus
         </Link>
 
         <div className="flex flex-1 justify-end gap-8">
           <nav
-            className="hidden md:flex items-center gap-9"
+            className={`${s.desktopNav} hidden md:flex items-center`}
             aria-label={t("nav", "main")}
           >
-            {NAV_ITEMS.map(({ href, key }) => {
+            {NAV_ITEMS.slice(1).map(({ href, key }) => {
               const active = pathname === href;
               return (
                 <Link
@@ -194,14 +187,27 @@ export default function Header({
                 </Link>
               );
             })}
-            <button
-              onClick={toggleLocale}
-              className="inline-flex min-h-11 items-center text-sm font-medium leading-normal hover:text-primary transition-colors uppercase"
-              title={locale === "en" ? "Switch to French" : "Passer en anglais"}
-              aria-label={locale === "en" ? "Switch to French" : "Passer en anglais"}
-            >
-              {locale === "en" ? "FR" : "EN"}
-            </button>
+            <div className={s.languages}>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center hover:text-primary"
+                onClick={() => setLocale("fr")}
+                aria-label="Français"
+                aria-pressed={locale === "fr"}
+              >
+                FR
+              </button>
+              <span aria-hidden="true">/</span>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center hover:text-primary"
+                onClick={() => setLocale("en")}
+                aria-label="English"
+                aria-pressed={locale === "en"}
+              >
+                EN
+              </button>
+            </div>
           </nav>
 
           {/* The opener unmounts while the dialog is open so it can remain in

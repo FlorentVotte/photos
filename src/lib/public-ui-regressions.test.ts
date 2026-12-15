@@ -71,9 +71,75 @@ describe("public UI regressions", () => {
 
   it("uses a heading for the chapterless gallery and a safe chapter cover alt", () => {
     const album = source("components/AlbumContent.tsx");
-    expect(album).toMatch(/<h2[^>]*>\s*\{t\("album", "gallery"\)\}/);
+    expect(album).toContain('t("album", "gallery")');
+    expect(album).toMatch(/<h2[^>]*>\{labels\[index\]\}<\/h2>/);
     expect(album).toContain("formatPhotoAccessibleLabel(");
     expect(album).not.toContain("alt={coverPhoto.title}");
+  });
+
+  it("keeps every image reachable in the reader, with optional settings and one atlas", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).toContain("buildReadingOrder(chapters, photos)");
+    expect(reader).toContain("aria-pressed={exif}");
+    expect(reader).toContain("useAtlas(");
+    expect(reader).toContain("photos={sequence}");
+    expect(source("components/revue/Reader.module.css")).toContain("prefers-reduced-motion");
+    const atlas = source("components/revue/Atlas.tsx");
+    expect(atlas).toContain("current?.remove()");
+    expect(atlas).toContain("URL.revokeObjectURL");
+    expect(atlas).toContain("BasemapAttribution");
+  });
+
+  it("offers a text-only list for journeys with several stops and no locations", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).toContain("pins.length > 0 || order.length > 1");
+    expect(reader).toContain('t("revue", pins.length ? "map" : "stopsLabel")');
+    expect(reader).toMatch(/\{pins\.length > 0 && \(\s*<div>\s*<JourneyMap[^]*?<AtlasCredits \/>/);
+  });
+
+  it("persists the grid and its opener under the album photo viewer", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).toContain("isOpen: !!panel && !viewer");
+    expect(reader).toContain("restoreFocusRef: panelOpener");
+    expect(reader).toContain("gridReturn.current");
+    expect(reader).toMatch(/overlay\.current\.scrollTop = /);
+    expect(reader).not.toContain("closePanel();\n    setViewer");
+    expect(reader).toContain("useBodyScrollLock(!!panel || !!viewer)");
+    expect(source("components/Lightbox.tsx")).toContain("!scrollLockManaged && <LightboxScrollLock");
+  });
+
+  it("reveals cover controls on keyboard focus and measures sticky sidebar height", () => {
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).not.toContain("data-long={!!description");
+    expect(reader).toContain("side.offsetHeight");
+    const css = source("components/revue/Reader.module.css");
+    expect(css).toContain(":has(.front :focus-visible)");
+    expect(css).toMatch(/\.front\s*\{[^}]*opacity: calc\(1 - var\(--cover-progress\) \* 1\.7\)/);
+  });
+
+  it("shows a viewer date on small screens and preserves direct photo links outside albums", () => {
+    const lightbox = source("components/Lightbox.tsx");
+    expect(lightbox).toContain("chapterName !== undefined");
+    expect(lightbox).toContain("window.location.href");
+    expect(lightbox).toContain('className={s.counterDate}');
+    expect(source("components/revue/Viewer.module.css")).toMatch(/\.counterDate\s*\{[^}]*display:\s*block/);
+  });
+
+  it("restores chapter links after the streamed reader has mounted", () => {
+    const home = source("components/HomeExperience.tsx");
+    expect(home).toMatch(/#chapter-\$\{number\}`\} scroll=\{false\}/);
+    const reader = source("components/AlbumContent.tsx");
+    expect(reader).toContain('location.hash.match(/^#chapter-(\\d+)$/)');
+    expect(reader).toMatch(
+      /requestAnimationFrame\(\(\) => \{\s*const chapter = location\.hash[\s\S]*?focus\(\{ preventScroll: true \}\);\s*target\?\.scrollIntoView\(\{ block: "start", behavior: "instant" \}\);/,
+    );
+  });
+
+  it("falls back when the atlas canvas cannot produce an image", () => {
+    const atlas = source("components/revue/Atlas.tsx");
+    expect(atlas).toContain("if (!blob) return fail()");
+    expect(atlas).toMatch(/toBlob\([^]*?\}\);\s*\} catch \{\s*fail\(\);/);
+    expect(atlas).toMatch(/toBlob\([^]*?window\.clearTimeout\(timeout\);[^]*?setAtlas\(\{ src: url, marks \}\)/);
   });
 
   it("wires admin chapter labels to their fields", () => {
@@ -109,9 +175,9 @@ describe("public UI regressions", () => {
   });
 
   it("puts text over photos on a strong scrim", () => {
-    expect(source("components/AlbumContent.tsx")).toContain(
-      "from-background-dark/80 via-background-dark/50 to-transparent"
-    );
+    const reader = source("components/revue/Reader.module.css");
+    expect(reader).toContain("background: var(--color-background)");
+    expect(reader).toContain("color: var(--color-text-primary)");
     const grid = source("components/PhotoGrid.tsx");
     expect(grid).toContain("from-black/80 via-black/25 to-transparent");
     expect(grid).not.toContain("to-transparent opacity-60");
@@ -143,8 +209,10 @@ describe("public UI regressions", () => {
     expect(lightbox).not.toContain("text-white/40");
     expect(lightbox).toContain("max-h-[85dvh]");
     expect(lightbox).toContain("[@media(max-height:500px)]:max-h-[72dvh]");
-    expect(lightbox).toContain("env(safe-area-inset-top)");
-    expect(lightbox).toContain("env(safe-area-inset-bottom)");
+    const css = source("components/revue/Viewer.module.css");
+    expect(css).toContain("env(safe-area-inset-top)");
+    expect(css).toContain("env(safe-area-inset-bottom)");
+    expect(lightbox).toContain("aria-pressed={info}");
 
     const keyboard = source("hooks/useLightboxKeyboard.ts");
     expect(keyboard).toContain("isInteractiveTarget(e.target)");
@@ -159,6 +227,18 @@ describe("public UI regressions", () => {
     const content = source("components/AlbumContent.tsx");
     expect(content).toContain('loading="eager"');
     expect(content).toContain('fetchPriority="high"');
+  });
+
+  it("omits unavailable images from the search and about routes", () => {
+    const search = source("app/search/SearchClient.tsx");
+    expect(search).toMatch(/\{album\.coverImage && \(\s*<ProtectedImage/);
+    const about = source("components/AboutContent.tsx");
+    expect(about).toMatch(/\{hasPortrait && \(\s*<div[^>]*>\s*<Image/);
+    const aboutPage = source("app/about/page.tsx");
+    expect(aboutPage).toContain(
+      'statSync(join(process.cwd(), "public", "portrait.jpg"), { throwIfNoEntry: false })',
+    );
+    expect(aboutPage).toContain("hasPortrait={portrait?.isFile() ?? false}");
   });
 
   it("loads the lightbox lazily and uses the medium fallback src", () => {
@@ -260,10 +340,25 @@ describe("mobile safe areas, viewport units and touch targets", () => {
   it("respects safe areas", () => {
     expect(source("app/layout.tsx")).toContain('viewportFit: "cover"');
     const header = source("components/Header.tsx");
-    expect(header).toContain("pt-[max(0.75rem,env(safe-area-inset-top))]");
-    expect(header).toContain("pl-[max(1rem,env(safe-area-inset-left))]");
+    expect(header).toContain("s.siteHeader");
+    expect(source("components/revue/Collection.module.css")).toMatch(
+      /\.siteHeader \{[^}]*padding: env\(safe-area-inset-top\) max\(var\(--edge\), env\(safe-area-inset-right\)\) 0 max\(var\(--edge\), env\(safe-area-inset-left\)\)/,
+    );
     expect(header).toContain("right-[max(0.75rem,env(safe-area-inset-right))]");
     expect(header).toContain("focus:top-[max(0.5rem,env(safe-area-inset-top))]");
+  });
+
+  it("keeps the home cover copy inside the landscape safe area", () => {
+    const css = source("components/revue/Collection.module.css");
+    expect(css).toMatch(
+      /\.featuredCopy \{[^}]*padding-inline: max\(var\(--edge\), env\(safe-area-inset-left\)\) max\(var\(--edge\), env\(safe-area-inset-right\)\)/,
+    );
+  });
+
+  it("gives compact Revue language, year and view controls a 44px minimum width", () => {
+    const css = source("components/revue/Collection.module.css");
+    expect(css).toMatch(/\.languages button \{[^}]*min-width: 44px/);
+    expect(css).toMatch(/\.yearFilter button, \.viewModes button \{[^}]*min-height: 44px;[^}]*min-width: 44px/);
   });
 
   it("lets the mobile menu scroll in landscape without clipping", () => {
@@ -274,17 +369,15 @@ describe("mobile safe areas, viewport units and touch targets", () => {
   });
 
   it("uses small-viewport units for tall surfaces", () => {
-    for (const f of [
-      "components/AlbumContent.tsx",
-      "app/album/[slug]/loading.tsx",
-    ]) {
-      expect(source(f), f).toContain("h-[75svh]");
-      expect(source(f), f).toContain("md:h-[88svh]");
-    }
+    expect(source("components/revue/Reader.module.css")).toContain("100svh");
+    expect(source("app/album/[slug]/loading.tsx")).toContain("min-h-svh");
     expect(source("components/PhotoContent.tsx")).toContain(
       "h-[60svh] sm:h-[70svh] md:h-[78svh]",
     );
-    expect(source("app/loading.tsx")).toContain("min-h-[70svh]");
+    expect(source("app/loading.tsx")).toContain("s.featured");
+    expect(source("components/revue/Collection.module.css")).toMatch(
+      /\.featured \{[^}]*min-height: calc\(100svh - 5\.5rem\)/,
+    );
     expect(source("app/loading.tsx")).toContain("min-h-svh");
   });
 
@@ -297,7 +390,10 @@ describe("mobile safe areas, viewport units and touch targets", () => {
       "inline-flex min-h-11 items-center",
     );
     const header = source("components/Header.tsx");
-    expect(header.match(/inline-flex min-h-11 items-center/g)?.length).toBe(3);
+    expect(header.match(/inline-flex min-h-11 items-center/g)?.length).toBe(4);
+    expect(source("components/revue/Collection.module.css")).toMatch(
+      /\.wordmark \{[^}]*min-height: 44px/,
+    );
     const photo = source("components/PhotoContent.tsx");
     expect(photo).toContain("inline-flex size-11 items-center justify-center");
     expect(photo).not.toContain("text-white/60");
@@ -310,23 +406,19 @@ describe("motion is driven by transforms and honours reduced motion", () => {
     const album = source("components/AlbumContent.tsx");
     expect(album).not.toContain("setScrollY");
     expect(album).not.toContain("will-change-transform");
-    expect(album).toContain("heroParallax(");
+    expect(album).toContain('style.setProperty("--progress"');
     expect(album).toContain("requestAnimationFrame");
-    expect(album).toContain("IntersectionObserver");
+    expect(album).toContain("ResizeObserver");
     expect(album).toContain("prefers-reduced-motion: reduce");
   });
 
   it("scales hairlines instead of animating their width", () => {
-    for (const file of [
-      "components/AlbumContent.tsx",
-      "components/HomeContent.tsx",
-      "components/PhotoContent.tsx",
-    ]) {
-      const src = source(file);
-      expect(src).not.toMatch(/transition-all duration-300 group(\/cta)?-hover:w-/);
-      expect(src).toMatch(/origin-(left|right) scale-x-\[/);
-      expect(src).toContain("ease-out-soft");
-    }
+    const photo = source("components/PhotoContent.tsx");
+    expect(photo).not.toMatch(/transition-all duration-300 group(\/cta)?-hover:w-/);
+    expect(photo).toMatch(/origin-(left|right) scale-x-\[/);
+    expect(photo).toContain("ease-out-soft");
+    const collection = source("components/revue/Collection.module.css");
+    expect(collection).not.toMatch(/transition:[^;]*\bwidth\b/);
   });
 
   it("reveals the gh-rule with scaleX and the globe list rows with translate", () => {

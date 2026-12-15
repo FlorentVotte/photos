@@ -2,25 +2,14 @@
 
 import { useEffect, useCallback, useState, useRef } from "react";
 import Link from "next/link";
-import {
-  AnimatePresence,
-  MotionConfig,
-  motion,
-  useMotionValue,
-  animate,
-  type PanInfo,
-} from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useMotionValue, animate, type PanInfo } from "motion/react";
 import { useLocale } from "@/lib/LocaleContext";
-import { cleanLocationParts } from "@/lib/transformers";
-import {
-  useBodyScrollLock,
-  useLightboxKeyboard,
-  useModalFocus,
-  usePinchZoom,
-  useSlideshow,
-} from "@/hooks";
+import type { Photo } from "@/lib/types";
+import { dateLabel, exposure, pad } from "@/lib/revue";
+import s from "./revue/Viewer.module.css";
+import { useBodyScrollLock, useLightboxKeyboard, useModalFocus, usePinchZoom, useSlideshow } from "@/hooks";
 import { resolveProjectedSwipe } from "@/lib/gesture-utils";
-import { formatPhotoAccessibleLabel } from "@/lib/photo-display";
+import { formatPhotoAccessibleLabel, photoVariant } from "@/lib/photo-display";
 
 /**
  * Apple's "move" spring: critically damped, response 0.4. No overshoot,
@@ -45,24 +34,21 @@ const DISMISS = { duration: 0.2, ease: "easeIn" } as const;
 /** Fraction of the frame a projected flick must cross to change photo. */
 const COMMIT_FRACTION = 0.25;
 
-interface Photo {
-  id: string;
-  src: { full: string; medium: string };
-  title?: string;
-  metadata?: {
-    date?: string;
-    location?: string;
-  };
-}
-
 interface LightboxProps {
   photos: Photo[];
   currentIndex: number;
   isOpen: boolean;
   onClose: () => void;
   onNavigate: (index: number) => void;
-  slideshowEnabled?: boolean;
+  chapterName?: string;
+  autoPlay?: boolean;
+  scrollLockManaged?: boolean;
   slideshowInterval?: number;
+}
+
+function LightboxScrollLock({ isOpen }: { isOpen: boolean }) {
+  useBodyScrollLock(isOpen);
+  return null;
 }
 
 export default function Lightbox({
@@ -71,10 +57,14 @@ export default function Lightbox({
   isOpen,
   onClose,
   onNavigate,
+  chapterName,
+  autoPlay = false,
+  scrollLockManaged = false,
   slideshowInterval = 4000,
 }: LightboxProps) {
   const { t, locale } = useLocale();
-  const [isLoading, setIsLoading] = useState(true);
+  const [loaded, setLoaded] = useState("");
+  const [info, setInfo] = useState(false);
   const dragRef = useRef<HTMLDivElement>(null);
   const lightboxRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -86,7 +76,8 @@ export default function Lightbox({
   const x = useMotionValue(0);
 
   const currentPhoto = photos[currentIndex];
-  const location = cleanLocationParts(currentPhoto?.metadata?.location).join(", ");
+  const src = photoVariant(currentPhoto?.src, "full")?.src;
+  const isLoading = !!src && loaded !== src;
 
   const goNext = useCallback(() => {
     if (currentIndex < photos.length - 1) {
@@ -104,8 +95,6 @@ export default function Lightbox({
     }
   }, [currentIndex, photos.length, onNavigate]);
 
-  useBodyScrollLock(isOpen);
-
   useModalFocus({
     isOpen,
     containerRef: lightboxRef,
@@ -113,12 +102,15 @@ export default function Lightbox({
     onClose,
   });
 
-  const { isPlaying, togglePlay } = useSlideshow({
+  const { isPlaying, togglePlay, setIsPlaying } = useSlideshow({
     isActive: isOpen,
     interval: slideshowInterval,
     onNext: goNext,
   });
 
+  useEffect(() => {
+    if (isOpen && autoPlay) setIsPlaying(true);
+  }, [autoPlay, isOpen, setIsPlaying]);
   const {
     scale,
     position,
@@ -132,14 +124,15 @@ export default function Lightbox({
     handleTouchCancel,
   } = usePinchZoom({ resetKey: currentIndex, sizeRef: imageRef });
 
+  const albumView = chapterName !== undefined;
   const handleViewDetails = useCallback(() => {
-    if (photos[currentIndex]) {
-      // The shortcut intentionally keeps the browser-navigation behavior of
-      // the pre-existing lightbox control.
+    if (albumView) setInfo((open) => !open);
+    else if (currentPhoto) {
+      // Preserve direct navigation from the non-album keyboard shortcut.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = `/photo/${photos[currentIndex].id}`;
+      window.location.href = `/photo/${currentPhoto.id}`;
     }
-  }, [photos, currentIndex]);
+  }, [albumView, currentPhoto]);
 
   useLightboxKeyboard({
     isActive: isOpen,
@@ -172,77 +165,58 @@ export default function Lightbox({
       if (resolution === "next") goNext();
       else goPrev();
     },
-    [x, goNext, goPrev]
+    [x, goNext, goPrev],
   );
 
-  useEffect(() => {
-    // Loading must reset before the new image can be announced or displayed.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsLoading(true);
-  }, [currentIndex]);
-
-  // A pinch owns both fingers; letting the drag recogniser run at the same
-  // time would be two gesture systems fighting over one element.
   const photoPosition = t("lightbox", "position")
     .replace("{current}", String(currentIndex + 1))
     .replace("{total}", String(photos.length));
   const imageAlt = currentPhoto
-    ? formatPhotoAccessibleLabel(
-        { title: currentPhoto.title ?? "" },
-        null,
-        currentIndex,
-        locale
-      )
+    ? formatPhotoAccessibleLabel(currentPhoto, chapterName, currentIndex, locale)
     : "";
-
   const canDrag = !isZoomed && !isGesturing;
+  const m = currentPhoto?.metadata;
+  const details = m ? exposure(m, locale) : [];
+  const date = m?.date && dateLabel(m.date, locale);
 
   return (
     <MotionConfig reducedMotion="user">
+      {!scrollLockManaged && <LightboxScrollLock isOpen={isOpen} />}
       <AnimatePresence>
         {isOpen && currentPhoto && (
           <motion.div
             key="lightbox"
             ref={lightboxRef}
-            className="fixed inset-0 z-[100] bg-black/97 flex items-center justify-center"
+            className={s.viewer}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: DISMISS }}
             transition={SETTLE}
-            onClick={onClose}
             role="dialog"
             aria-modal="true"
-            aria-label={currentPhoto.title || t("lightbox", "dialogLabel")}
+            aria-label={t("lightbox", "dialogLabel")}
             tabIndex={-1}
           >
-            {/* Top controls */}
-            <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] z-10 flex items-center gap-2 sm:top-[max(1.5rem,env(safe-area-inset-top))] sm:left-[max(1.5rem,env(safe-area-inset-left))] sm:gap-5">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  togglePlay();
-                }}
-                className="inline-flex size-11 items-center justify-center font-sans text-eyebrow uppercase text-white/60 hover:text-white transition-colors sm:size-auto"
-              >
-                <span aria-hidden="true" className="sm:hidden">{isPlaying ? "❚❚" : "▶"}</span>
-                <span className="sr-only sm:hidden">
-                  {isPlaying ? t("lightbox", "pause") : t("lightbox", "play")}
-                </span>
-                <span className="hidden sm:inline">
-                  <span aria-hidden="true">{isPlaying ? "❚❚ " : "▶ "}</span>
-                  {isPlaying ? t("lightbox", "pause") : t("photo", "slideshow")}
+            <div className={s.bar}>
+              <span className="truncate">{chapterName || imageAlt}</span>
+              {albumView ? (
+                <button aria-pressed={info} onClick={handleViewDetails}>
+                  <span aria-hidden="true">ⓘ</span> {t("revue", "info")}
+                </button>
+              ) : (
+                <Link href={`/photo/${currentPhoto.id}`}>
+                  <span aria-hidden="true">ⓘ</span>
+                  <span className="sr-only sm:not-sr-only">{t("lightbox", "viewDetails")}</span>
+                </Link>
+              )}
+              <button ref={closeButtonRef} onClick={onClose}>
+                <span className="max-sm:sr-only">{t("lightbox", "close")}</span>
+                <span aria-hidden="true" className="text-xl">
+                  ×
                 </span>
               </button>
             </div>
 
-            <div
-              aria-hidden="true"
-              className="absolute top-[max(1.25rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-10 font-sans text-xs uppercase text-white/60 tabular-nums sm:top-[max(1.5rem,env(safe-area-inset-top))] sm:text-eyebrow"
-            >
-              {String(currentIndex + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")}
-            </div>
-
-            {/* Announces slide changes; silenced during autoplay. */}
             <div
               role="status"
               aria-live={isPlaying ? "off" : "polite"}
@@ -252,115 +226,116 @@ export default function Lightbox({
               {photoPosition}
             </div>
 
-            <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10 flex items-center gap-1 sm:top-[max(1.5rem,env(safe-area-inset-top))] sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:gap-5">
-              <Link
-                href={`/photo/${currentPhoto.id}`}
-                className="inline-flex size-11 items-center justify-center font-sans text-eyebrow uppercase text-white/60 hover:text-white transition-colors sm:size-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span aria-hidden="true" className="material-symbols-outlined sm:hidden">info</span>
-                <span className="sr-only sm:not-sr-only">{t("lightbox", "viewDetails")}</span>
-              </Link>
-              <button
-                ref={closeButtonRef}
+            <div className={s.stage}>
+              <div
+                className={s.picture}
                 onClick={(e) => {
-                  e.stopPropagation();
-                  onClose();
+                  if (e.target === e.currentTarget) onClose();
                 }}
-                className="inline-flex size-11 items-center justify-center font-sans text-eyebrow uppercase text-white/60 hover:text-white transition-colors sm:size-auto"
               >
-                <span aria-hidden="true" className="material-symbols-outlined sm:hidden">close</span>
-                <span className="sr-only sm:not-sr-only">{t("lightbox", "close")}</span>
-              </button>
+                <motion.div
+                  ref={dragRef}
+                  className="relative max-w-full h-full max-h-[85dvh] [@media(max-height:500px)]:max-h-[72dvh] flex items-center justify-center touch-none"
+                  style={{ x }}
+                  drag={canDrag ? "x" : false}
+                  dragDirectionLock
+                  dragMomentum={false}
+                  onDragEnd={handleDragEnd}
+                  initial={{ scale: 0.97 }}
+                  animate={{ scale: 1 }}
+                  exit={{ scale: 0.97, transition: DISMISS }}
+                  transition={SETTLE}
+                  onClick={(e) => e.stopPropagation()}
+                  onTouchStart={handleTouchStart}
+                  onTouchMove={handleTouchMove}
+                  onTouchEnd={handleTouchEnd}
+                  onTouchCancel={handleTouchCancel}
+                >
+                  {isLoading && (
+                    <p className="absolute inset-0 flex items-center justify-center font-sans text-eyebrow uppercase text-white/70 animate-pulse">
+                      {t("lightbox", "loading")}
+                    </p>
+                  )}
+                  {src ? (
+                    <motion.img
+                      ref={imageRef}
+                      key={src}
+                      src={src}
+                      alt={imageAlt}
+                      className="max-w-full h-full max-h-[85dvh] [@media(max-height:500px)]:max-h-[72dvh] object-contain select-none"
+                      style={{ transformOrigin }}
+                      animate={{
+                        scale,
+                        x: position.x,
+                        y: position.y,
+                        opacity: isLoading ? 0 : 1,
+                      }}
+                      transition={{
+                        // No transition while fingers drive the transform — a
+                        // spring there would lag behind the pinch.
+                        default: shouldAnimate ? SETTLE : { duration: 0 },
+                        opacity: { duration: 0.3, ease: "easeOut" },
+                      }}
+                      onLoad={() => setLoaded(src)}
+                      onError={() => setLoaded(src)}
+                      onContextMenu={(e) => e.preventDefault()}
+                      draggable={false}
+                    />
+                  ) : (
+                    <p role="status">{t("photo", "unavailable")}</p>
+                  )}
+                </motion.div>
+              </div>
+
+              {albumView && info && (
+                <aside className={s.info} aria-label={t("photo", "capture")}>
+                  <div className={s.eyebrow}>
+                    <span>{t("photo", "capture")}</span>
+                    <span>{currentPhoto.title}</span>
+                  </div>
+                  {m.camera && <h2>{m.camera}</h2>}
+                  {m.lens && <p>{m.lens}</p>}
+                  {details.length > 0 && (
+                    <dl className={s.data}>
+                      {details.map(({ key, value }) => (
+                        <div key={key}>
+                          <dt>{t("photo", key)}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  <div className={s.eyebrow}>
+                    {!!m.width && !!m.height && (
+                      <span>
+                        {m.width} × {m.height} px
+                      </span>
+                    )}
+                    <span>{date}</span>
+                  </div>
+                  <Link href={`/photo/${currentPhoto.id}`}>{t("lightbox", "viewDetails")} ↗</Link>
+                </aside>
+              )}
             </div>
 
-            {/* Nav controls — minimal chevrons. Deliberately un-animated:
-                these are hammered during browsing and via the arrow keys. */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                goPrev();
-              }}
-              className="absolute left-[max(0.5rem,env(safe-area-inset-left))] top-1/2 z-10 size-11 -translate-y-1/2 text-white/70 hover:text-white transition-colors text-3xl font-thin sm:left-[max(1.5rem,env(safe-area-inset-left))]"
-              aria-label={t("lightbox", "previous")}
-            >
-              ←
-            </button>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                goNext();
-              }}
-              className="absolute right-[max(0.5rem,env(safe-area-inset-right))] top-1/2 z-10 size-11 -translate-y-1/2 text-white/70 hover:text-white transition-colors text-3xl font-thin sm:right-[max(1.5rem,env(safe-area-inset-right))]"
-              aria-label={t("lightbox", "next")}
-            >
-              →
-            </button>
-
-            {/* Image */}
-            <motion.div
-              ref={dragRef}
-              className="relative max-w-[92vw] max-h-[85dvh] [@media(max-height:500px)]:max-h-[72dvh] flex items-center justify-center touch-none"
-              style={{ x }}
-              drag={canDrag ? "x" : false}
-              dragDirectionLock
-              dragMomentum={false}
-              onDragEnd={handleDragEnd}
-              initial={{ scale: 0.97 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.97, transition: DISMISS }}
-              transition={SETTLE}
-              onClick={(e) => e.stopPropagation()}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              onTouchCancel={handleTouchCancel}
-            >
-              {isLoading && (
-                <p className="absolute inset-0 flex items-center justify-center font-sans text-eyebrow uppercase text-white/70 animate-pulse">
-                  {t("lightbox", "loading")}
-                </p>
-              )}
-              <motion.img
-                ref={imageRef}
-                src={currentPhoto.src.full}
-                alt={imageAlt}
-                className="max-w-full max-h-[85dvh] [@media(max-height:500px)]:max-h-[72dvh] object-contain select-none"
-                style={{ transformOrigin }}
-                animate={{
-                  scale,
-                  x: position.x,
-                  y: position.y,
-                  opacity: isLoading ? 0 : 1,
-                }}
-                transition={{
-                  // No transition while fingers drive the transform — a
-                  // spring there would lag behind the pinch.
-                  default: shouldAnimate ? SETTLE : { duration: 0 },
-                  opacity: { duration: 0.3, ease: "easeOut" },
-                }}
-                onLoad={() => setIsLoading(false)}
-                onContextMenu={(e) => e.preventDefault()}
-                draggable={false}
-              />
-            </motion.div>
-
-            {/* Photo caption */}
-            <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-10 text-center">
-              {currentPhoto.title && (
-                <p className="font-display text-base text-white mb-1">
-                  {currentPhoto.title}
-                </p>
-              )}
-              {(currentPhoto.metadata?.date || location) && (
-                <p className="font-sans text-eyebrow uppercase text-white/50">
-                  {currentPhoto.metadata?.date}
-                  {currentPhoto.metadata?.date && location && (
-                      <span className="mx-3 text-white/30">·</span>
-                  )}
-                  {location}
-                </p>
+            <div className={s.bar}>
+              <div className={s.counter}>
+                <span aria-hidden="true">{pad(currentIndex + 1)} / {pad(photos.length)}</span>
+                {date && <span className={s.counterDate}>{date}</span>}
+              </div>
+              {photos.length > 1 && (
+                <>
+                  <button className={s.play} onClick={togglePlay}>
+                    <span aria-hidden="true">{isPlaying ? "Ⅱ" : "▶"}</span>
+                    {isPlaying ? t("lightbox", "pause") : t("revue", "play")}
+                  </button>
+                  <button onClick={goPrev} aria-label={t("lightbox", "previous")}>
+                    ⟵
+                  </button>
+                  <button onClick={goNext} aria-label={t("lightbox", "next")}>
+                    ⟶
+                  </button>
+                </>
               )}
             </div>
           </motion.div>
