@@ -234,7 +234,11 @@ describe("public UI regressions", () => {
     expect(search).toMatch(/\{album\.coverImage && \(\s*<ProtectedImage/);
     const about = source("components/AboutContent.tsx");
     expect(about).toMatch(/\{hasPortrait && \(\s*<div[^>]*>\s*<Image/);
-    expect(source("app/about/page.tsx")).toContain('existsSync(join(process.cwd(), "public", "portrait.jpg"))');
+    const aboutPage = source("app/about/page.tsx");
+    expect(aboutPage).toContain(
+      'statSync(join(process.cwd(), "public", "portrait.jpg"), { throwIfNoEntry: false })',
+    );
+    expect(aboutPage).toContain("hasPortrait={portrait?.isFile() ?? false}");
   });
 
   it("loads the lightbox lazily and uses the medium fallback src", () => {
@@ -342,6 +346,19 @@ describe("mobile safe areas, viewport units and touch targets", () => {
     );
     expect(header).toContain("right-[max(0.75rem,env(safe-area-inset-right))]");
     expect(header).toContain("focus:top-[max(0.5rem,env(safe-area-inset-top))]");
+  });
+
+  it("keeps the home cover copy inside the landscape safe area", () => {
+    const css = source("components/revue/Collection.module.css");
+    expect(css).toMatch(
+      /\.featuredCopy \{[^}]*padding-inline: max\(var\(--edge\), env\(safe-area-inset-left\)\) max\(var\(--edge\), env\(safe-area-inset-right\)\)/,
+    );
+  });
+
+  it("gives compact Revue language, year and view controls a 44px minimum width", () => {
+    const css = source("components/revue/Collection.module.css");
+    expect(css).toMatch(/\.languages button \{[^}]*min-width: 44px/);
+    expect(css).toMatch(/\.yearFilter button, \.viewModes button \{[^}]*min-height: 44px;[^}]*min-width: 44px/);
   });
 
   it("lets the mobile menu scroll in landscape without clipping", () => {

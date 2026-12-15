@@ -5,7 +5,7 @@ import HomeContent from "./HomeContent";
 import ProtectedImage from "./ProtectedImage";
 import { useLocale } from "@/lib/LocaleContext";
 import type { Edition } from "@/lib/editions";
-import type { Album, Photo } from "@/lib/types";
+import type { Album } from "@/lib/types";
 import { wideCoverSources } from "@/lib/photo-display";
 import { dateLabel, pad } from "@/lib/revue";
 import s from "./revue/Collection.module.css";
@@ -14,7 +14,7 @@ export interface ChapterPreview {
   number: number;
   title: string;
   titleFr?: string;
-  image?: Pick<Photo["src"], "medium" | "full">;
+  image?: { medium?: string; full?: string };
 }
 
 interface HomeExperienceProps {
@@ -62,19 +62,22 @@ export default function HomeExperience({ featured, recent, previous, previews, c
 
           {(previews.length > 0 || previous) && (
             <div className={s.previewRail}>
-              {previews.map(({ number, title, titleFr, image }) => (
-                <Link key={number} href={`${href}#chapter-${number}`} scroll={false} className={s.preview}>
-                  {image && (
-                    <ProtectedImage
-                      src={image.medium}
-                      sources={{ medium: image.medium, full: image.full }}
-                      sizes="(min-width: 48rem) 15vw, 42vw"
-                      alt=""
-                    />
-                  )}
-                  <span>{pad(number)} &nbsp; {(locale === "fr" ? titleFr : title) || title || titleFr || t("album", "gallery")}</span>
-                </Link>
-              ))}
+              {previews.map(({ number, title, titleFr, image }) => {
+                const src = image?.medium || image?.full;
+                return (
+                  <Link key={number} href={`${href}#chapter-${number}`} scroll={false} className={s.preview}>
+                    {src && (
+                      <ProtectedImage
+                        src={src}
+                        sources={image}
+                        sizes="(min-width: 48rem) 15vw, 42vw"
+                        alt=""
+                      />
+                    )}
+                    <span>{pad(number)} &nbsp; {(locale === "fr" ? titleFr : title) || title || titleFr || t("album", "gallery")}</span>
+                  </Link>
+                );
+              })}
               {previous && (
                 <Link href={`/album/${previous.slug}`} className={s.previous}>
                   <span>{t("home", "previousJourney")}</span>

@@ -7,7 +7,7 @@ import AlbumsContent from "@/components/AlbumsContent";
 import HomeExperience from "@/components/HomeExperience";
 import { LocaleProvider } from "./LocaleContext";
 import { numberedEditions } from "./editions";
-import type { Album } from "./types";
+import type { Album, Photo } from "./types";
 
 const { renderToStaticMarkup }: { renderToStaticMarkup(node: ReactNode): string } =
   createRequire(import.meta.url)("react-dom/server");
@@ -58,6 +58,43 @@ describe("Revue editions", () => {
 
     expect(markup).toContain("1 photo");
     expect(markup).not.toContain("0 chapitres");
+  });
+
+  it("uses the first usable chapter photo when the selected cover is missing its display files", async () => {
+    const { chapterPreviewImage } = await import("./editions");
+    const picture = (id: string, medium: string, full: string): Photo => ({
+      id, title: id, src: { thumb: "", medium, full }, metadata: { date: "" }, albumId: "first",
+    });
+    const chapter = {
+      id: "stop",
+      title: "Stop",
+      coverPhoto: picture("cover", "", "  "),
+      photos: [picture("broken", "", ""), picture("available", "", "/full.jpg")],
+    };
+
+    expect(chapterPreviewImage(chapter)).toEqual({ medium: undefined, full: "/full.jpg" });
+    expect(chapterPreviewImage({ ...chapter, coverPhoto: picture("valid", "/medium.jpg", "") }))
+      .toEqual({ medium: "/medium.jpg", full: undefined });
+    expect(chapterPreviewImage({ ...chapter, photos: [] })).toBeUndefined();
+  });
+
+  it("uses a full-only teaser as its image src and omits a teaser without a source", () => {
+    const markup = renderToStaticMarkup(jsx(LocaleProvider, {
+      initialLocale: "fr",
+      children: createElement(HomeExperience, {
+        featured: { album: album("first"), number: 1, year: "" },
+        recent: [],
+        previews: [
+          { number: 1, title: "Stop", image: { medium: "", full: "/full.jpg" } },
+          { number: 2, title: "Other stop", image: { medium: "", full: "" } },
+        ],
+        chapterCount: 2,
+      }),
+    }));
+
+    expect(markup.match(/<img[^>]*>/g)).toHaveLength(1);
+    expect(markup).toContain('src="/full.jpg"');
+    expect(markup).toContain('href="/album/first#chapter-2"');
   });
 
   it("names the filter and view controls and exposes their initial state", () => {

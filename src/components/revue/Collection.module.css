@@ -30,7 +30,7 @@
 }
 
 .languages { display: flex; align-items: center; gap: .3rem; font-weight: 700; }
-.languages button { min-width: 39px; justify-content: center; }
+.languages button { min-width: 44px; min-height: 44px; justify-content: center; }
 .languages span { font-size: .95em; }
 
 .siteFooter { margin-top: clamp(2.5rem, 5vw, 5rem); }
@@ -48,7 +48,8 @@
   display: flex;
   flex-direction: column;
   align-self: stretch;
-  padding: clamp(1.5rem, 2.5vw, 3rem) var(--edge) clamp(2.25rem, 3.9vw, 4rem);
+  padding-block: clamp(1.5rem, 2.5vw, 3rem) max(clamp(2.25rem, 3.9vw, 4rem), env(safe-area-inset-bottom));
+  padding-inline: max(var(--edge), env(safe-area-inset-left)) max(var(--edge), env(safe-area-inset-right));
 }
 
 .featuredMeta, .coverMeta {
@@ -188,6 +189,7 @@
 .viewModes { column-gap: clamp(.7rem, 1.68vw, 1.8rem); }
 .yearFilter button, .viewModes button {
   min-height: 44px;
+  min-width: 44px;
   cursor: pointer;
   font-size: clamp(.9rem, 1.32vw, 1.26rem);
   letter-spacing: -.026em;
@@ -274,7 +276,7 @@
 @media (max-width: 47.99rem) {
   .siteHeader, .siteHeader[data-home="true"] { min-height: 3.65rem; }
   .featured { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .featuredCopy { padding-top: 1.3rem; padding-bottom: 1.3rem; }
+  .featuredCopy { padding-top: 1.3rem; padding-bottom: max(1.3rem, env(safe-area-inset-bottom)); }
   .featuredTitle { font-size: clamp(3.4rem, 22vw, 11rem); }
   .featuredTitle[data-long] { font-size: clamp(2.6rem, 15vw, 7rem); }
   .featuredImage { aspect-ratio: 5 / 4; }

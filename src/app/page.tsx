@@ -3,7 +3,7 @@ import HomeExperience, { type ChapterPreview } from "@/components/HomeExperience
 import Footer from "@/components/Footer";
 import { WebsiteStructuredData } from "@/components/StructuredData";
 import { getAlbums, getChaptersByAlbum, getPhotosByAlbum } from "@/lib/synced-data";
-import { numberedEditions } from "@/lib/editions";
+import { chapterPreviewImage, numberedEditions } from "@/lib/editions";
 import { buildReadingOrder, coverPreviews } from "@/lib/revue";
 import type { Album } from "@/lib/types";
 
@@ -40,12 +40,11 @@ export default async function Home() {
       chapterCount = order.length;
       previews = coverPreviews(chapterCount).map((index) => {
         const chapter = order[index];
-        const src = (chapter.coverPhoto ?? chapter.photos[0])?.src;
         return {
           number: index + 1,
           title: chapter.title,
           titleFr: chapter.titleFr,
-          image: src && { medium: src.medium, full: src.full },
+          image: chapterPreviewImage(chapter),
         };
       });
     } catch {
