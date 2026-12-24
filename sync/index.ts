@@ -12,9 +12,10 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import fs from "fs";
 import { config } from "./config";
-import { parseGalleryUrl, generateSlug, extractGalleryId } from "./lightroom-parser";
+import { parseGalleryUrl, extractGalleryId } from "./lightroom-parser";
 import { generateThumbnails, thumbnailsExist } from "./thumbnail";
 import { getAccessToken } from "../src/lib/crypto";
+import { albumSlugFor, slugify } from "../src/lib/album-storage";
 import {
   isAuthenticatedApiAvailable,
   fetchAuthenticatedCatalog,
@@ -148,7 +149,7 @@ async function syncPrivateAlbum(
 
     console.log(`  Found ${assets.length} assets`);
 
-    const albumSlug = generateSlug(gallery.albumName || gallery.albumId);
+    const albumSlug = albumSlugFor(gallery.albumName || gallery.albumId, gallery.albumId);
     let coverImage = "";
     let albumLocation = "Unknown";
     let albumDate = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -363,8 +364,8 @@ async function syncPublicGallery(
     return;
   }
 
-  const galleryId = extractGalleryId(gallery.url) || generateSlug(galleryData.title);
-  const albumSlug = generateSlug(galleryData.title);
+  const galleryId = extractGalleryId(gallery.url) || slugify(galleryData.title) || gallery.id;
+  const albumSlug = albumSlugFor(galleryData.title, galleryId);
 
   console.log(`  Album: ${galleryData.title} (${galleryData.photos.length} photos)`);
 
