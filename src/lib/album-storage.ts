@@ -35,23 +35,3 @@ export function albumPhotosDir(photosRoot: string, slug: string): string | null 
   const dir = path.resolve(root, slug);
   return path.dirname(dir) === root && path.basename(dir) === slug ? dir : null;
 }
-
-/**
- * Cover to store after a sync: the stored one, which may have been chosen in
- * the admin, or the album's first photo.
- *
- * A photo in two albums is stored under the last one synced. A cover chosen
- * from it can then sit in the other album's folder, which is deleted with that
- * album, so it is moved to this album's own copy.
- */
-export function albumCover(
-  stored: string | null | undefined,
-  slug: string,
-  syncedPaths: string[]
-): string {
-  const folder = `/photos/${slug}/`;
-  if (stored && (stored.startsWith(folder) || !stored.startsWith("/photos/"))) return stored;
-
-  const ownCopy = stored && `${folder}medium/${stored.split("/").pop()}`;
-  return syncedPaths.find((path) => path === ownCopy) ?? syncedPaths[0] ?? stored ?? "";
-}

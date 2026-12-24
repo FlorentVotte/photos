@@ -11,11 +11,12 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import fs from "fs";
+import path from "path";
 import { config } from "./config";
 import { parseGalleryUrl, extractGalleryId } from "./lightroom-parser";
 import { generateThumbnails, thumbnailsExist } from "./thumbnail";
 import { getAccessToken } from "../src/lib/crypto";
-import { albumCover, albumSlugFor, slugify } from "../src/lib/album-storage";
+import { albumSlugFor, slugify } from "../src/lib/album-storage";
 import {
   isAuthenticatedApiAvailable,
   fetchAuthenticatedCatalog,
@@ -117,6 +118,29 @@ async function resolveAlbumSlug(albumId: string, title: string): Promise<string>
 }
 
 /**
+ * Cover to store after a sync: the stored one, which may have been chosen in
+ * the admin, or the album's first photo.
+ *
+ * A photo in two albums is stored under the last one synced. A cover chosen
+ * from it can then sit in the other album's folder, which is deleted with that
+ * album, so it is moved to this album's own copy.
+ */
+async function resolveCover(
+  stored: string | null | undefined,
+  albumSlug: string,
+  firstPhoto: string
+): Promise<string> {
+  if (!stored) return firstPhoto;
+
+  const folder = `/photos/${albumSlug}/`;
+  if (stored.startsWith(folder) || !stored.startsWith("/photos/")) return stored;
+
+  const photoId = path.basename(stored, ".jpg");
+  const hasOwnCopy = await thumbnailsExist(albumSlug, photoId);
+  return hasOwnCopy ? `${folder}medium/${photoId}.jpg` : firstPhoto || stored;
+}
+
+/**
  * Sync a private album from authenticated Adobe API
  */
 async function syncPrivateAlbum(
@@ -168,7 +192,7 @@ async function syncPrivateAlbum(
     console.log(`  Found ${assets.length} assets`);
 
     const albumSlug = await resolveAlbumSlug(gallery.albumId, gallery.albumName || gallery.albumId);
-    const mediumPaths: string[] = [];
+    let coverImage = "";
     let albumLocation = "Unknown";
     let albumDate = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
@@ -235,7 +259,10 @@ async function syncPrivateAlbum(
         continue;
       }
 
-      mediumPaths.push(thumbnails.medium);
+      // Use first successfully processed photo as cover
+      if (!coverImage) {
+        coverImage = thumbnails.medium;
+      }
 
       // Fetch full asset metadata (album assets response has minimal data)
       const fullAsset = await fetchAuthenticatedAsset(catId, catalogAssetId);
@@ -324,7 +351,6 @@ async function syncPrivateAlbum(
       where: { id: gallery.albumId },
       select: { title: true, location: true, date: true, coverImage: true },
     });
-    const coverImage = albumCover(existingAlbum?.coverImage, albumSlug, mediumPaths);
 
     // Upsert album to database - preserve manual overrides
     await prisma.album.upsert({
@@ -335,7 +361,7 @@ async function syncPrivateAlbum(
         title: existingAlbum?.title || gallery.albumName || "Untitled Album",
         location: existingAlbum?.location || albumLocation,
         date: existingAlbum?.date || albumDate,
-        coverImage,
+        coverImage: await resolveCover(existingAlbum?.coverImage, albumSlug, coverImage),
         photoCount,
         featured: gallery.featured,
         lastSynced: new Date(),
@@ -409,7 +435,7 @@ async function syncPublicGallery(
     },
   });
 
-  const mediumPaths: string[] = [];
+  let coverImage = "";
 
   // Process photos
   for (let i = 0; i < galleryData.photos.length; i++) {
@@ -438,7 +464,10 @@ async function syncPublicGallery(
       continue;
     }
 
-    mediumPaths.push(thumbnails.medium);
+    // Use first successfully processed photo as cover
+    if (!coverImage) {
+      coverImage = thumbnails.medium;
+    }
 
     const authMeta = getAuthenticatedMetadata(lrPhoto.id);
     const photoTitle = authMeta.title || lrPhoto.title || lrPhoto.caption || `Photo ${i + 1}`;
@@ -500,7 +529,6 @@ async function syncPublicGallery(
     where: { id: galleryId },
     select: { title: true, location: true, date: true, coverImage: true },
   });
-  const coverImage = albumCover(existingAlbum?.coverImage, albumSlug, mediumPaths);
 
   // Upsert album to database - preserve manual overrides
   await prisma.album.upsert({
@@ -511,7 +539,7 @@ async function syncPublicGallery(
       title: existingAlbum?.title || galleryData.title,
       location: existingAlbum?.location || albumLocation,
       date: existingAlbum?.date || albumDate,
-      coverImage,
+      coverImage: await resolveCover(existingAlbum?.coverImage, albumSlug, coverImage),
       photoCount,
       featured: gallery.featured,
       lastSynced: new Date(),

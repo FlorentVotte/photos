@@ -6,11 +6,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 // Runs the sync against a real database built from the migrations: a mocked
 // client cannot raise constraint errors or show what a second sync overwrites.
-const { db, mockParseGalleryUrl, mockGenerateThumbnails } = vi.hoisted(() => {
+const { db, filesOnDisk, mockParseGalleryUrl, mockGenerateThumbnails } = vi.hoisted(() => {
   // Importing the sync starts its CLI entry point; --help makes it do nothing.
   process.argv = [...process.argv.slice(0, 2), "--help"];
   return {
     db: { file: "" },
+    filesOnDisk: new Set<string>(),
     mockParseGalleryUrl: vi.fn(),
     mockGenerateThumbnails: vi.fn(),
   };
@@ -31,7 +32,7 @@ vi.mock("../../sync/lightroom-parser", async (importOriginal) => ({
   parseGalleryUrl: mockParseGalleryUrl,
 }));
 vi.mock("../../sync/thumbnail", () => ({
-  thumbnailsExist: async () => false,
+  thumbnailsExist: async (slug: string, id: string) => filesOnDisk.has(`${slug}/${id}`),
   generateThumbnails: mockGenerateThumbnails,
 }));
 vi.mock("../../sync/lightroom-authenticated", () => ({
@@ -67,11 +68,15 @@ const photos = () => sqlite.prepare("SELECT id, albumId, thumbPath FROM Photo OR
 beforeEach(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   sqlite.exec("DELETE FROM Photo; DELETE FROM Album; DELETE FROM Gallery; DELETE FROM AdobeToken;");
-  mockGenerateThumbnails.mockImplementation(async (_url: string, slug: string, id: string) => ({
-    thumb: `/photos/${slug}/thumb/${id}.jpg`,
-    medium: `/photos/${slug}/medium/${id}.jpg`,
-    full: `/photos/${slug}/full/${id}.jpg`,
-  }));
+  filesOnDisk.clear();
+  mockGenerateThumbnails.mockImplementation(async (_url: string, slug: string, id: string) => {
+    filesOnDisk.add(`${slug}/${id}`);
+    return {
+      thumb: `/photos/${slug}/thumb/${id}.jpg`,
+      medium: `/photos/${slug}/medium/${id}.jpg`,
+      full: `/photos/${slug}/full/${id}.jpg`,
+    };
+  });
 });
 
 afterAll(() => {
@@ -177,6 +182,7 @@ describe.each(["public", "private"] as const)("cover of a %s album", (type) => {
   it("survives a sync in which every download fails", async () => {
     const { runSync } = await import("../../sync/index");
     storeCover("/photos/kyoto/medium/p1.jpg");
+    filesOnDisk.clear();
     mockGenerateThumbnails.mockResolvedValue(null);
 
     await runSync("aaa");
@@ -191,9 +197,11 @@ describe.each(["public", "private"] as const)("cover of a %s album", (type) => {
   // album deletes its folder.
   it.each([
     ["the same photo in its own folder", "p2", "p2"],
+    ["its own copy even if that photo did not sync this time", "unsynced", "unsynced"],
     ["the first photo if the chosen one is gone", "gone", "p1"],
   ])("moves out of another album's folder, to %s", async (_case, chosen, expected) => {
     const { runSync } = await import("../../sync/index");
+    filesOnDisk.add("kyoto/unsynced");
     storeCover(`/photos/paris/medium/${chosen}.jpg`);
 
     await runSync("aaa");
