@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { mockPrisma, mockParseGalleryUrl, mockGenerateThumbnails } = vi.hoisted(() => ({
   mockPrisma: {
     adobeToken: { findUnique: vi.fn() },
-    gallery: { findMany: vi.fn() },
-    album: { findUnique: vi.fn(), upsert: vi.fn(), count: vi.fn() },
+    gallery: { findMany: vi.fn(), findUnique: vi.fn() },
+    album: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), count: vi.fn() },
     photo: { count: vi.fn() },
     $disconnect: vi.fn(),
   },

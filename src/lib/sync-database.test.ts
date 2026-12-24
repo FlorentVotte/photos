@@ -61,6 +61,14 @@ const addGallery = (id: string) =>
   sqlite
     .prepare("INSERT INTO Gallery (id, url, type, updatedAt) VALUES (?, ?, 'public', CURRENT_TIMESTAMP)")
     .run(id, share(id));
+/** A private gallery of album "album-1", which holds photos p1 and p2. */
+const addPrivateGallery = (id: string) =>
+  sqlite.exec(`
+    INSERT INTO Gallery (id, albumId, albumName, type, updatedAt)
+      VALUES ('${id}', 'album-1', 'Kyoto', 'private', CURRENT_TIMESTAMP);
+    INSERT INTO AdobeToken (accessToken, expiresAt, updatedAt)
+      VALUES ('plain-token', '2999-01-01T00:00:00.000Z', CURRENT_TIMESTAMP);
+  `);
 const albums = () =>
   sqlite.prepare("SELECT id, slug, title, photoCount, coverImage, galleryId FROM Album ORDER BY id").all();
 const photos = () => sqlite.prepare("SELECT id, albumId, thumbPath FROM Photo ORDER BY id").all();
@@ -152,12 +160,7 @@ describe.each(["public", "private"] as const)("cover of a %s album", (type) => {
     if (type === "public") {
       addGallery("aaa");
     } else {
-      sqlite.exec(`
-        INSERT INTO Gallery (id, albumId, albumName, type, updatedAt)
-          VALUES ('aaa', 'album-1', 'Kyoto', 'private', CURRENT_TIMESTAMP);
-        INSERT INTO AdobeToken (accessToken, expiresAt, updatedAt)
-          VALUES ('plain-token', '2999-01-01T00:00:00.000Z', CURRENT_TIMESTAMP);
-      `);
+      addPrivateGallery("aaa");
     }
     const { runSync } = await import("../../sync/index");
     await runSync("aaa");
@@ -193,8 +196,8 @@ describe.each(["public", "private"] as const)("cover of a %s album", (type) => {
     });
   });
 
-  // A photo in two albums is stored under the last one synced, and deleting that
-  // album deletes its folder.
+  // Older syncs stored a photo in two albums under the last one synced, and
+  // deleting that album deletes its folder.
   it.each([
     ["the same photo in its own folder", "p2", "p2"],
     ["its own copy even if that photo did not sync this time", "unsynced", "unsynced"],
@@ -234,5 +237,96 @@ describe.each(["public", "private"] as const)("cover of a %s album", (type) => {
       coverImage: "/photos/kyoto/medium/p1.jpg",
       lastSynced: expect.anything(),
     });
+  });
+});
+
+describe.each(["public", "private"] as const)("syncing a %s gallery next to another one", (type) => {
+  const albumId = type === "public" ? "new" : "album-1";
+  const photoRows = () =>
+    sqlite.prepare("SELECT id, albumId, sortOrder, thumbPath FROM Photo ORDER BY id").all();
+  const featuredAlbums = () =>
+    sqlite.prepare("SELECT id FROM Album WHERE featured = 1").pluck().all();
+  const setFeatured = (table: "Gallery" | "Album", id: string) =>
+    sqlite.prepare(`UPDATE ${table} SET featured = (id = ?)`).run(id);
+
+  beforeEach(async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("jpeg", { headers: { "content-type": "image/jpeg" } }))
+    );
+    // "p1" is in both galleries, at a different position.
+    mockParseGalleryUrl.mockImplementation(async (url: string) => ({
+      title: "Kyoto",
+      photos: (url === share("old") ? ["p0", "p1"] : ["p1", "p2"]).map((id) => ({
+        id,
+        url: `https://photos.example.test/${id}.jpg`,
+      })),
+    }));
+    addGallery("old");
+    setFeatured("Gallery", "old");
+    const { runSync } = await import("../../sync/index");
+    await runSync("old");
+    if (type === "public") addGallery("new");
+    else addPrivateGallery("new");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves a shared photo to the album that already has it", async () => {
+    const { runSync } = await import("../../sync/index");
+
+    await runSync("new");
+
+    const folder = `/photos/kyoto-${albumId}`;
+    expect(photoRows()).toEqual([
+      { id: "p0", albumId: "old", sortOrder: 0, thumbPath: "/photos/kyoto/thumb/p0.jpg" },
+      { id: "p1", albumId: "old", sortOrder: 1, thumbPath: "/photos/kyoto/thumb/p1.jpg" },
+      { id: "p2", albumId, sortOrder: 1, thumbPath: `${folder}/thumb/p2.jpg` },
+    ]);
+  });
+
+  it("still updates the photos the album already has", async () => {
+    const { runSync } = await import("../../sync/index");
+    await runSync("new");
+    sqlite.exec("UPDATE Photo SET thumbPath = '/photos/elsewhere/thumb/p2.jpg' WHERE id = 'p2'");
+
+    await runSync("new");
+
+    expect(photoRows()).toContainEqual(
+      expect.objectContaining({ id: "p2", thumbPath: `/photos/kyoto-${albumId}/thumb/p2.jpg` })
+    );
+  });
+
+  it("makes a newly featured gallery the only featured album", async () => {
+    const { runSync } = await import("../../sync/index");
+    setFeatured("Gallery", "new");
+
+    await runSync("new");
+
+    expect(featuredAlbums()).toEqual([albumId]);
+  });
+
+  it("keeps the album featured in the admin while the sync was running", async () => {
+    const { runSync } = await import("../../sync/index");
+    await runSync("new");
+    setFeatured("Gallery", "new");
+    setFeatured("Album", albumId);
+    // Set again when the album is saved: private syncs only log their errors.
+    sqlite.exec("UPDATE Album SET lastSynced = NULL");
+    filesOnDisk.clear();
+    mockGenerateThumbnails.mockImplementation(async () => {
+      setFeatured("Gallery", "old");
+      setFeatured("Album", "old");
+      return null;
+    });
+
+    await runSync("new");
+
+    expect(featuredAlbums()).toEqual(["old"]);
+    expect(sqlite.prepare("SELECT id FROM Album WHERE lastSynced IS NOT NULL").pluck().all()).toEqual([
+      albumId,
+    ]);
   });
 });
