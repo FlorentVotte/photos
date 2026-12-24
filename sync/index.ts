@@ -118,12 +118,49 @@ async function resolveAlbumSlug(albumId: string, title: string): Promise<string>
 }
 
 /**
+ * Whether another album already has this photo. That album keeps it: a photo
+ * belongs to one album, and pointing it at this album's folder would break it
+ * when this album is deleted.
+ */
+async function isInAnotherAlbum(photoId: string, albumId: string): Promise<boolean> {
+  const stored = await prisma.photo.findUnique({
+    where: { id: photoId },
+    select: { albumId: true },
+  });
+  if (!stored || stored.albumId === albumId) return false;
+  console.log(`  Skipping ${photoId} (already in album ${stored.albumId})`);
+  return true;
+}
+
+/**
+ * Copy a gallery's featured setting to its album, and make it the only one.
+ *
+ * The setting is read here rather than when the sync started, because it may
+ * have been changed in the admin since.
+ */
+async function applyFeatured(galleryId: string, albumId: string): Promise<void> {
+  const gallery = await prisma.gallery.findUnique({
+    where: { id: galleryId },
+    select: { featured: true },
+  });
+  const featured = gallery?.featured ?? false;
+
+  await prisma.album.update({ where: { id: albumId }, data: { featured } });
+  if (featured) {
+    await prisma.album.updateMany({
+      where: { featured: true, id: { not: albumId } },
+      data: { featured: false },
+    });
+  }
+}
+
+/**
  * Cover to store after a sync: the stored one, which may have been chosen in
  * the admin, or the album's first photo.
  *
- * A photo in two albums is stored under the last one synced. A cover chosen
- * from it can then sit in the other album's folder, which is deleted with that
- * album, so it is moved to this album's own copy.
+ * Older syncs stored a photo in two albums under the last one synced. A cover
+ * chosen from it can then sit in the other album's folder, which is deleted
+ * with that album, so it is moved to this album's own copy.
  */
 async function resolveCover(
   stored: string | null | undefined,
@@ -148,7 +185,6 @@ async function syncPrivateAlbum(
     id: string;
     albumId: string;
     albumName: string | null;
-    featured: boolean;
   },
   onProgress?: (photoIndex: number, totalPhotos: number, photoName: string) => void
 ): Promise<void> {
@@ -291,6 +327,8 @@ async function syncPrivateAlbum(
         albumDate = formatDate(payload.captureDate) || albumDate;
       }
 
+      if (await isInAnotherAlbum(assetId, gallery.albumId)) continue;
+
       // Upsert photo to database
       await prisma.photo.upsert({
         where: { id: assetId },
@@ -363,7 +401,6 @@ async function syncPrivateAlbum(
         date: existingAlbum?.date || albumDate,
         coverImage: await resolveCover(existingAlbum?.coverImage, albumSlug, coverImage),
         photoCount,
-        featured: gallery.featured,
         lastSynced: new Date(),
         galleryId: gallery.id,
       },
@@ -375,12 +412,13 @@ async function syncPrivateAlbum(
         date: albumDate,
         coverImage,
         photoCount,
-        featured: gallery.featured,
         galleryUrl: `private:${gallery.albumId}`,
         lastSynced: new Date(),
         galleryId: gallery.id,
       },
     });
+
+    await applyFeatured(gallery.id, gallery.albumId);
 
     console.log(`  Synced ${photoCount} photos`);
   } catch (error) {
@@ -395,7 +433,6 @@ async function syncPublicGallery(
   gallery: {
     id: string;
     url: string;
-    featured: boolean;
   },
   onProgress?: (photoIndex: number, totalPhotos: number, photoName: string) => void
 ): Promise<void> {
@@ -473,6 +510,8 @@ async function syncPublicGallery(
     const photoTitle = authMeta.title || lrPhoto.title || lrPhoto.caption || `Photo ${i + 1}`;
     const photoCaption = authMeta.caption || lrPhoto.caption;
 
+    if (await isInAnotherAlbum(lrPhoto.id, galleryId)) continue;
+
     // Upsert photo to database
     await prisma.photo.upsert({
       where: { id: lrPhoto.id },
@@ -541,7 +580,6 @@ async function syncPublicGallery(
       date: existingAlbum?.date || albumDate,
       coverImage: await resolveCover(existingAlbum?.coverImage, albumSlug, coverImage),
       photoCount,
-      featured: gallery.featured,
       lastSynced: new Date(),
       galleryId: gallery.id,
     },
@@ -553,12 +591,13 @@ async function syncPublicGallery(
       date: albumDate,
       coverImage,
       photoCount,
-      featured: gallery.featured,
       galleryUrl: gallery.url,
       lastSynced: new Date(),
       galleryId: gallery.id,
     },
   });
+
+  await applyFeatured(gallery.id, galleryId);
 
   console.log(`  Synced ${photoCount} photos`);
 }
@@ -981,7 +1020,6 @@ async function runSync(galleryId?: string, onProgress?: ProgressCallback): Promi
           id: gallery.id,
           albumId: gallery.albumId,
           albumName: gallery.albumName,
-          featured: gallery.featured,
         },
         photoProgress
       );
@@ -990,7 +1028,6 @@ async function runSync(galleryId?: string, onProgress?: ProgressCallback): Promi
         {
           id: gallery.id,
           url: gallery.url,
-          featured: gallery.featured,
         },
         photoProgress
       );
