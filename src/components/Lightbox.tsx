@@ -4,6 +4,7 @@ import { useEffect, useCallback, useState, useRef } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion, useMotionValue, animate, type PanInfo } from "motion/react";
 import { useLocale } from "@/lib/LocaleContext";
+import { ARROW_UP_RIGHT, PLAY_ICON } from "@/lib/constants";
 import type { Photo } from "@/lib/types";
 import { dateLabel, exposure, pad } from "@/lib/revue";
 import s from "./revue/Viewer.module.css";
@@ -313,7 +314,7 @@ export default function Lightbox({
                     )}
                     <span>{date}</span>
                   </div>
-                  <Link href={`/photo/${currentPhoto.id}`}>{t("lightbox", "viewDetails")} ↗</Link>
+                  <Link href={`/photo/${currentPhoto.id}`}>{t("lightbox", "viewDetails")} {ARROW_UP_RIGHT}</Link>
                 </aside>
               )}
             </div>
@@ -326,7 +327,7 @@ export default function Lightbox({
               {photos.length > 1 && (
                 <>
                   <button className={s.play} onClick={togglePlay}>
-                    <span aria-hidden="true">{isPlaying ? "Ⅱ" : "▶"}</span>
+                    <span aria-hidden="true">{isPlaying ? "Ⅱ" : PLAY_ICON}</span>
                     {isPlaying ? t("lightbox", "pause") : t("revue", "play")}
                   </button>
                   <button onClick={goPrev} aria-label={t("lightbox", "previous")}>

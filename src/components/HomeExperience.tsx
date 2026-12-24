@@ -3,6 +3,7 @@
 import Link from "next/link";
 import HomeContent from "./HomeContent";
 import ProtectedImage from "./ProtectedImage";
+import { ARROW_UP_RIGHT } from "@/lib/constants";
 import { useLocale } from "@/lib/LocaleContext";
 import type { Edition } from "@/lib/editions";
 import type { Album } from "@/lib/types";
@@ -53,7 +54,7 @@ export default function HomeExperience({ featured, recent, previous, previews, c
           </h1>
 
           <div className={s.featuredAction}>
-            <Link href={href}>{t("home", "visitJourney")} <span aria-hidden="true">↗</span></Link>
+            <Link href={href}>{t("home", "visitJourney")} <span aria-hidden="true">{ARROW_UP_RIGHT}</span></Link>
             <p>
               {chapterCount > 0 && <>{chapterCount} {t("revue", chapterCount === 1 ? "chapter" : "chapters")}, </>}
               {album.photoCount} {t("albums", album.photoCount === 1 ? "onePhoto" : "photoCount")}

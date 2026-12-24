@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ARROW_UP_RIGHT } from "@/lib/constants";
 import { useLocale } from "@/lib/LocaleContext";
 import type { Edition } from "@/lib/editions";
 import AlbumCard from "./AlbumCard";
@@ -14,7 +15,7 @@ export default function HomeContent({ editions }: { editions: Edition[] }) {
     <section className={s.recent} aria-labelledby="more-albums">
       <header className={s.recentHeader}>
         <h2 id="more-albums">{t("home", "moreJourneys")}</h2>
-        <Link href="/albums">{t("revue", "allAlbums")} <span aria-hidden="true">↗</span></Link>
+        <Link href="/albums">{t("revue", "allAlbums")} <span aria-hidden="true">{ARROW_UP_RIGHT}</span></Link>
       </header>
       <ul className={s.coverGrid}>
         {editions.map((edition) => (
