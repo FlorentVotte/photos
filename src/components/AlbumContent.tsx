@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useBodyScrollLock, useModalFocus } from "@/hooks";
 import { useLocale } from "@/lib/LocaleContext";
+import { PLAY_ICON } from "@/lib/constants";
 import { chapterPreviewImage } from "@/lib/editions";
 import { formatPhotoAccessibleLabel, photoVariant, wideCoverSources } from "@/lib/photo-display";
 import {
@@ -291,7 +292,7 @@ export default function AlbumContent({
             className={s.play}
             onClick={() => openViewer(Math.min(offsets[active] ?? 0, sequence.length - 1), true)}
           >
-            <span aria-hidden="true">▶</span>
+            <span aria-hidden="true">{PLAY_ICON}</span>
             <span className="max-sm:sr-only">{t("revue", "play")}</span>
           </button>
         )}

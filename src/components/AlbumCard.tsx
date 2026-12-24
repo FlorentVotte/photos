@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId } from "react";
+import { ARROW_UP_RIGHT } from "@/lib/constants";
 import type { Edition } from "@/lib/editions";
 import { useLocale } from "@/lib/LocaleContext";
 import { wideCoverSources } from "@/lib/photo-display";
@@ -56,7 +57,7 @@ export default function AlbumCard({
         )}
         <div className={s.coverCaption}>
           <span>{album.location}</span>
-          <strong>{t("albums", "openAlbum")} <span aria-hidden="true">↗</span></strong>
+          <strong>{t("albums", "openAlbum")} <span aria-hidden="true">{ARROW_UP_RIGHT}</span></strong>
         </div>
       </Link>
     </li>
