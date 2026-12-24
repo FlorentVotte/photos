@@ -65,6 +65,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Admin pages always go through the session check: keep them out of the
+    // exemptions below, which only exist to save public pages a nonce.
+    { source: "/admin/:path*" },
     {
       source:
         "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|icons|photos|globe).*)",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Header from "@/components/Header";
 import { safeInternalRedirect } from "@/lib/redirects";
 
@@ -9,7 +9,6 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = safeInternalRedirect(searchParams.get("redirect"));
 
@@ -26,8 +25,10 @@ function LoginForm() {
       });
 
       if (res.ok) {
-        router.push(redirect);
-        router.refresh();
+        // A full load, not router.push: the client router may have cached
+        // redirects to this page from before the sign-in.
+        window.location.assign(redirect);
+        return;
       } else {
         const data = await res.json();
         setError(data.error || "Invalid password");

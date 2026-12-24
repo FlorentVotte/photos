@@ -488,4 +488,13 @@ describe("motion is driven by transforms and honours reduced motion", () => {
     const og = source("app/api/og/album/[slug]/route.tsx");
     expect(og).toContain("{`${album.photoCount} photos`}");
   });
+
+  it("leaves the login page with a full page load", () => {
+    // The client router keeps the redirects to /login it prefetched while the
+    // session was expired. Navigating through it after signing in again replays
+    // them, so the form comes back although the password was right.
+    const login = source("app/login/page.tsx");
+    expect(login).toContain("window.location.assign(redirect)");
+    expect(login).not.toContain("useRouter");
+  });
 });
