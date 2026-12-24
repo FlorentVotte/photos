@@ -187,6 +187,35 @@ describe.each(["public", "private"] as const)("cover of a %s album", (type) => {
     });
   });
 
+  // A photo in two albums is stored under the last one synced, and deleting that
+  // album deletes its folder.
+  it.each([
+    ["the same photo in its own folder", "p2", "p2"],
+    ["the first photo if the chosen one is gone", "gone", "p1"],
+  ])("moves out of another album's folder, to %s", async (_case, chosen, expected) => {
+    const { runSync } = await import("../../sync/index");
+    storeCover(`/photos/paris/medium/${chosen}.jpg`);
+
+    await runSync("aaa");
+
+    expect(cover()).toEqual({
+      coverImage: `/photos/kyoto/medium/${expected}.jpg`,
+      lastSynced: expect.anything(),
+    });
+  });
+
+  it("stays a picture from outside the photo folders", async () => {
+    const { runSync } = await import("../../sync/index");
+    storeCover("https://images.example.test/cover.jpg");
+
+    await runSync("aaa");
+
+    expect(cover()).toEqual({
+      coverImage: "https://images.example.test/cover.jpg",
+      lastSynced: expect.anything(),
+    });
+  });
+
   it("is the first photo when none is stored", async () => {
     const { runSync } = await import("../../sync/index");
     storeCover(null);

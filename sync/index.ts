@@ -15,7 +15,7 @@ import { config } from "./config";
 import { parseGalleryUrl, extractGalleryId } from "./lightroom-parser";
 import { generateThumbnails, thumbnailsExist } from "./thumbnail";
 import { getAccessToken } from "../src/lib/crypto";
-import { albumSlugFor, slugify } from "../src/lib/album-storage";
+import { albumCover, albumSlugFor, slugify } from "../src/lib/album-storage";
 import {
   isAuthenticatedApiAvailable,
   fetchAuthenticatedCatalog,
@@ -168,7 +168,7 @@ async function syncPrivateAlbum(
     console.log(`  Found ${assets.length} assets`);
 
     const albumSlug = await resolveAlbumSlug(gallery.albumId, gallery.albumName || gallery.albumId);
-    let coverImage = "";
+    const mediumPaths: string[] = [];
     let albumLocation = "Unknown";
     let albumDate = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
@@ -235,10 +235,7 @@ async function syncPrivateAlbum(
         continue;
       }
 
-      // Use first successfully processed photo as cover
-      if (!coverImage) {
-        coverImage = thumbnails.medium;
-      }
+      mediumPaths.push(thumbnails.medium);
 
       // Fetch full asset metadata (album assets response has minimal data)
       const fullAsset = await fetchAuthenticatedAsset(catId, catalogAssetId);
@@ -327,17 +324,18 @@ async function syncPrivateAlbum(
       where: { id: gallery.albumId },
       select: { title: true, location: true, date: true, coverImage: true },
     });
+    const coverImage = albumCover(existingAlbum?.coverImage, albumSlug, mediumPaths);
 
     // Upsert album to database - preserve manual overrides
     await prisma.album.upsert({
       where: { id: gallery.albumId },
       update: {
         slug: albumSlug,
-        // Only set title/location/date/cover when empty: they can be edited in the admin
+        // Only update title/location/date if not manually set (keep existing values if they exist)
         title: existingAlbum?.title || gallery.albumName || "Untitled Album",
         location: existingAlbum?.location || albumLocation,
         date: existingAlbum?.date || albumDate,
-        coverImage: existingAlbum?.coverImage || coverImage,
+        coverImage,
         photoCount,
         featured: gallery.featured,
         lastSynced: new Date(),
@@ -411,7 +409,7 @@ async function syncPublicGallery(
     },
   });
 
-  let coverImage = "";
+  const mediumPaths: string[] = [];
 
   // Process photos
   for (let i = 0; i < galleryData.photos.length; i++) {
@@ -440,10 +438,7 @@ async function syncPublicGallery(
       continue;
     }
 
-    // Use first successfully processed photo as cover
-    if (!coverImage) {
-      coverImage = thumbnails.medium;
-    }
+    mediumPaths.push(thumbnails.medium);
 
     const authMeta = getAuthenticatedMetadata(lrPhoto.id);
     const photoTitle = authMeta.title || lrPhoto.title || lrPhoto.caption || `Photo ${i + 1}`;
@@ -505,17 +500,18 @@ async function syncPublicGallery(
     where: { id: galleryId },
     select: { title: true, location: true, date: true, coverImage: true },
   });
+  const coverImage = albumCover(existingAlbum?.coverImage, albumSlug, mediumPaths);
 
   // Upsert album to database - preserve manual overrides
   await prisma.album.upsert({
     where: { id: galleryId },
     update: {
       slug: albumSlug,
-      // Only set title/location/date/cover when empty: they can be edited in the admin
+      // Only update title/location/date if not manually set (keep existing values if they exist)
       title: existingAlbum?.title || galleryData.title,
       location: existingAlbum?.location || albumLocation,
       date: existingAlbum?.date || albumDate,
-      coverImage: existingAlbum?.coverImage || coverImage,
+      coverImage,
       photoCount,
       featured: gallery.featured,
       lastSynced: new Date(),
