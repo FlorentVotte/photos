@@ -11,6 +11,7 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import fs from "fs";
+import path from "path";
 import { config } from "./config";
 import { parseGalleryUrl, extractGalleryId } from "./lightroom-parser";
 import { generateThumbnails, thumbnailsExist } from "./thumbnail";
@@ -114,6 +115,29 @@ async function resolveAlbumSlug(albumId: string, title: string): Promise<string>
   const slug = albumSlugFor(title, albumId);
   const taken = await prisma.album.findUnique({ where: { slug }, select: { id: true } });
   return taken ? `${slug}-${slugify(albumId)}` : slug;
+}
+
+/**
+ * Cover to store after a sync: the stored one, which may have been chosen in
+ * the admin, or the album's first photo.
+ *
+ * A photo in two albums is stored under the last one synced. A cover chosen
+ * from it can then sit in the other album's folder, which is deleted with that
+ * album, so it is moved to this album's own copy.
+ */
+async function resolveCover(
+  stored: string | null | undefined,
+  albumSlug: string,
+  firstPhoto: string
+): Promise<string> {
+  if (!stored) return firstPhoto;
+
+  const folder = `/photos/${albumSlug}/`;
+  if (stored.startsWith(folder) || !stored.startsWith("/photos/")) return stored;
+
+  const photoId = path.basename(stored, ".jpg");
+  const hasOwnCopy = await thumbnailsExist(albumSlug, photoId);
+  return hasOwnCopy ? `${folder}medium/${photoId}.jpg` : firstPhoto || stored;
 }
 
 /**
@@ -325,7 +349,7 @@ async function syncPrivateAlbum(
     // Check if album exists and has manual overrides
     const existingAlbum = await prisma.album.findUnique({
       where: { id: gallery.albumId },
-      select: { title: true, location: true, date: true },
+      select: { title: true, location: true, date: true, coverImage: true },
     });
 
     // Upsert album to database - preserve manual overrides
@@ -337,7 +361,7 @@ async function syncPrivateAlbum(
         title: existingAlbum?.title || gallery.albumName || "Untitled Album",
         location: existingAlbum?.location || albumLocation,
         date: existingAlbum?.date || albumDate,
-        coverImage,
+        coverImage: await resolveCover(existingAlbum?.coverImage, albumSlug, coverImage),
         photoCount,
         featured: gallery.featured,
         lastSynced: new Date(),
@@ -503,7 +527,7 @@ async function syncPublicGallery(
   // Check if album exists and has manual overrides
   const existingAlbum = await prisma.album.findUnique({
     where: { id: galleryId },
-    select: { title: true, location: true, date: true },
+    select: { title: true, location: true, date: true, coverImage: true },
   });
 
   // Upsert album to database - preserve manual overrides
@@ -515,7 +539,7 @@ async function syncPublicGallery(
       title: existingAlbum?.title || galleryData.title,
       location: existingAlbum?.location || albumLocation,
       date: existingAlbum?.date || albumDate,
-      coverImage,
+      coverImage: await resolveCover(existingAlbum?.coverImage, albumSlug, coverImage),
       photoCount,
       featured: gallery.featured,
       lastSynced: new Date(),
