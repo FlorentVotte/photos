@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +6,19 @@ const source = (path: string) =>
   readFileSync(join(process.cwd(), "src", ...path.split("/")), "utf8");
 
 describe("public UI regressions", () => {
+  it("never leaves a symbol for iOS to draw as an emoji", () => {
+    // Symbols such as ↗ and ▶ have an emoji version, which iOS picks unless U+FE0E follows.
+    const bareSymbol = /(?![0-9#*©®™]|\p{Emoji_Presentation})\p{Emoji}(?!\uFE0E)/u;
+    const unescaped = (file: string) =>
+      source(file).replace(/\\u(?:\{([0-9a-f]+)\}|([0-9a-f]{4}))/gi, (_, braced, plain) =>
+        String.fromCodePoint(parseInt(braced ?? plain, 16))
+      );
+    const files = readdirSync(join(process.cwd(), "src"), { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.(tsx?|css)$/.test(file) && !/\.test\.ts$/.test(file));
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.filter((file) => bareSymbol.test(unescaped(file)))).toEqual([]);
+  });
+
   it("keeps the homepage main landmark in the flex height chain", () => {
     expect(source("app/page.tsx")).toMatch(
       /<main[^>]*className="[^"]*flex[^"]*flex-1[^"]*flex-col[^"]*"/

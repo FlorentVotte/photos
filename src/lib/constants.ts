@@ -77,3 +77,8 @@ export const AUTH = {
   /** Session token expiry (2 hours) */
   SESSION_EXPIRY_SECONDS: 2 * 60 * 60,
 } as const;
+
+// Symbols that also exist as emojis. U+FE0E asks for the text version: without
+// it, iOS draws the emoji.
+export const ARROW_UP_RIGHT = "\u2197\uFE0E";
+export const PLAY_ICON = "\u25B6\uFE0E";
