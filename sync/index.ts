@@ -325,7 +325,7 @@ async function syncPrivateAlbum(
     // Check if album exists and has manual overrides
     const existingAlbum = await prisma.album.findUnique({
       where: { id: gallery.albumId },
-      select: { title: true, location: true, date: true },
+      select: { title: true, location: true, date: true, coverImage: true },
     });
 
     // Upsert album to database - preserve manual overrides
@@ -333,11 +333,11 @@ async function syncPrivateAlbum(
       where: { id: gallery.albumId },
       update: {
         slug: albumSlug,
-        // Only update title/location/date if not manually set (keep existing values if they exist)
+        // Only set title/location/date/cover when empty: they can be edited in the admin
         title: existingAlbum?.title || gallery.albumName || "Untitled Album",
         location: existingAlbum?.location || albumLocation,
         date: existingAlbum?.date || albumDate,
-        coverImage,
+        coverImage: existingAlbum?.coverImage || coverImage,
         photoCount,
         featured: gallery.featured,
         lastSynced: new Date(),
@@ -503,7 +503,7 @@ async function syncPublicGallery(
   // Check if album exists and has manual overrides
   const existingAlbum = await prisma.album.findUnique({
     where: { id: galleryId },
-    select: { title: true, location: true, date: true },
+    select: { title: true, location: true, date: true, coverImage: true },
   });
 
   // Upsert album to database - preserve manual overrides
@@ -511,11 +511,11 @@ async function syncPublicGallery(
     where: { id: galleryId },
     update: {
       slug: albumSlug,
-      // Only update title/location/date if not manually set (keep existing values if they exist)
+      // Only set title/location/date/cover when empty: they can be edited in the admin
       title: existingAlbum?.title || galleryData.title,
       location: existingAlbum?.location || albumLocation,
       date: existingAlbum?.date || albumDate,
-      coverImage,
+      coverImage: existingAlbum?.coverImage || coverImage,
       photoCount,
       featured: gallery.featured,
       lastSynced: new Date(),
