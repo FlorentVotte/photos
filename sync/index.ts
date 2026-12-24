@@ -108,9 +108,12 @@ async function resolveAlbumSlug(albumId: string, title: string): Promise<string>
     where: { id: albumId },
     select: { slug: true },
   });
-  if (!stored) return albumSlugFor(title, albumId);
   // Repair a missing slug from the id: the title's slug may be another album's.
-  return stored.slug || albumSlugFor("", albumId);
+  if (stored) return stored.slug || albumSlugFor("", albumId);
+
+  const slug = albumSlugFor(title, albumId);
+  const taken = await prisma.album.findUnique({ where: { slug }, select: { id: true } });
+  return taken ? `${slug}-${slugify(albumId)}` : slug;
 }
 
 /**
@@ -394,6 +397,19 @@ async function syncPublicGallery(
     titleDate ||
     photoDate ||
     new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  // Create the album first: photos reference it with a foreign key.
+  await prisma.album.upsert({
+    where: { id: galleryId },
+    update: {},
+    create: {
+      id: galleryId,
+      slug: albumSlug,
+      title: galleryData.title,
+      galleryUrl: gallery.url,
+      galleryId: gallery.id,
+    },
+  });
 
   let coverImage = "";
 
