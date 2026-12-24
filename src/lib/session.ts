@@ -15,8 +15,8 @@ let cachedKeyPromise: Promise<CryptoKey> | null = null;
  *   2. ENCRYPTION_KEY env var (already required for Adobe tokens in prod)
  *   3. ADMIN_PASSWORD env var (always required to log in)
  *
- * Rotating ADMIN_PASSWORD also invalidates existing sessions, which is
- * the expected behavior.
+ * ADMIN_PASSWORD is mixed into the derivation whichever secret is the base, so
+ * changing it always invalidates existing sessions.
  *
  * Uses Web Crypto API so the same module works in the Node runtime
  * (API routes) and the Edge runtime (middleware).
@@ -47,7 +47,7 @@ async function getSigningKey(): Promise<CryptoKey> {
     const derivedBytes = await crypto.subtle.sign(
       "HMAC",
       baseKey,
-      enc.encode("photobook-session-signing-v1")
+      enc.encode(`photobook-session-signing-v2:${process.env.ADMIN_PASSWORD ?? ""}`)
     );
     return crypto.subtle.importKey(
       "raw",

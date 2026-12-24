@@ -74,4 +74,26 @@ describe("proxy", () => {
       unstable_doesMiddlewareMatch({ config, nextConfig: {}, url: "/admin" })
     ).toBe(true);
   });
+
+  it.each([{ purpose: "prefetch" }, { "next-router-prefetch": "1" }])(
+    "still guards admin pages when the request carries %j",
+    (headers) => {
+      for (const url of ["/admin", "/admin/settings", "/admin/albums"]) {
+        expect(
+          unstable_doesMiddlewareMatch({ config, nextConfig: {}, url, headers })
+        ).toBe(true);
+      }
+    }
+  );
+
+  it("keeps skipping public prefetches, which need no nonce", () => {
+    expect(
+      unstable_doesMiddlewareMatch({
+        config,
+        nextConfig: {},
+        url: "/albums",
+        headers: { purpose: "prefetch" },
+      })
+    ).toBe(false);
+  });
 });

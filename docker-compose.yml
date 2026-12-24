@@ -3,6 +3,11 @@ services:
     image: ${PHOTOBOOK_IMAGE:?PHOTOBOOK_IMAGE must be set to an immutable image tag}
     container_name: photobook
     restart: unless-stopped
+    # The app runs as an unprivileged user on port 3000 and needs neither.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     networks:
       - caddy-net
     environment:
