@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Map as LibreMap } from "maplibre-gl";
 import { useLocale } from "@/lib/LocaleContext";
+import { ARROW_UP_RIGHT } from "@/lib/constants";
 import type { StopPin } from "@/lib/revue";
 import BasemapAttribution from "../BasemapAttribution";
 import ProtectedImage from "../ProtectedImage";
@@ -139,7 +140,7 @@ export function JourneyMap({ atlas, active, labels, select }: Props) {
           ? atlas === null
             ? t("revue", "mapUnavailable")
             : t("map", "loadingMap")
-          : t("revue", "stops") + " ↗"}
+          : `${t("revue", "stops")} ${ARROW_UP_RIGHT}`}
       </span>
     );
   const single = labels.length === 1;
@@ -177,7 +178,7 @@ export function JourneyMap({ atlas, active, labels, select }: Props) {
       {!select && (
         <>
           <span className={s.expand} aria-hidden="true">
-            ↗
+            {ARROW_UP_RIGHT}
           </span>
           <span className={s.rights}>© OpenStreetMap</span>
         </>

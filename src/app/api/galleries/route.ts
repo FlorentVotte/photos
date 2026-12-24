@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import path from "path";
 import prisma from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
+import { albumPhotosDir } from "@/lib/album-storage";
 import { JSON_BODY_LIMITS, JsonBodyError, readJsonBody } from "@/lib/request-json";
 
 // Pattern for valid adobe.ly short code (alphanumeric only, 4-20 chars)
@@ -281,15 +282,21 @@ export async function DELETE(request: NextRequest) {
     // Delete album and its photos if exists
     if (album) {
       // Delete photo files
-      const photosDir = path.join(
-        process.cwd(),
-        process.env.NODE_ENV === "production" ? "data/photos" : "public/photos",
+      const photosDir = albumPhotosDir(
+        path.join(
+          process.cwd(),
+          process.env.NODE_ENV === "production" ? "data/photos" : "public/photos"
+        ),
         album.slug
       );
-      try {
-        await fs.rm(photosDir, { recursive: true, force: true });
-      } catch {
-        // Folder may not exist
+      if (photosDir) {
+        try {
+          await fs.rm(photosDir, { recursive: true, force: true });
+        } catch {
+          // Folder may not exist
+        }
+      } else {
+        console.error(`Kept photo files of album ${album.id}: unsafe slug "${album.slug}"`);
       }
 
       // Delete album (cascades to photos and chapters)

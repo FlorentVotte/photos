@@ -141,17 +141,3 @@ export async function thumbnailsExist(
     return false;
   }
 }
-
-/**
- * Delete all thumbnails for an album
- */
-export async function deleteAlbumThumbnails(albumSlug: string): Promise<void> {
-  const albumDir = path.join(config.outputDir, albumSlug);
-
-  try {
-    await fs.rm(albumDir, { recursive: true, force: true });
-    console.log(`Deleted thumbnails for album: ${albumSlug}`);
-  } catch (error) {
-    // Directory might not exist, that's OK
-  }
-}

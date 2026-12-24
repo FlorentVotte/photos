@@ -1,10 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockRequireAuth, mockPrisma } = vi.hoisted(() => ({
   mockRequireAuth: vi.fn(),
   mockPrisma: {
     gallery: {
       findMany: vi.fn(),
+      findUnique: vi.fn(),
+      delete: vi.fn(),
+    },
+    album: {
+      findFirst: vi.fn(),
+      delete: vi.fn(),
     },
   },
 }));
@@ -18,7 +27,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { NextRequest } from "next/server";
-import { GET, POST } from "./route";
+import { DELETE, GET, POST } from "./route";
 
 describe("GET /api/galleries", () => {
   beforeEach(() => {
@@ -93,5 +102,54 @@ describe("POST /api/galleries", () => {
 
     expect(response.status).toBe(413);
     await expect(response.json()).resolves.toEqual({ error: "Request body too large" });
+  });
+});
+
+describe("DELETE /api/galleries", () => {
+  let root: string;
+  const photo = (slug: string) => join(root, "public/photos", slug, "thumb", "1.jpg");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRequireAuth.mockResolvedValue(null);
+    root = mkdtempSync(join(tmpdir(), "photobook-galleries-"));
+    vi.spyOn(process, "cwd").mockReturnValue(root);
+    for (const slug of ["kyoto", "paris"]) {
+      mkdirSync(join(root, "public/photos", slug, "thumb"), { recursive: true });
+      writeFileSync(photo(slug), "jpeg");
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const deleteAlbumWithSlug = (slug: string) => {
+    mockPrisma.gallery.findUnique.mockResolvedValue({ id: "gallery-1", albumId: "album-1" });
+    mockPrisma.album.findFirst.mockResolvedValue({ id: "album-1", slug });
+    return DELETE(
+      new NextRequest("http://localhost:3000/api/galleries", {
+        method: "DELETE",
+        body: JSON.stringify({ id: "gallery-1" }),
+      })
+    );
+  };
+
+  it("removes only the deleted album's photos", async () => {
+    const response = await deleteAlbumWithSlug("kyoto");
+
+    expect(response.status).toBe(200);
+    expect(existsSync(photo("kyoto"))).toBe(false);
+    expect(existsSync(photo("paris"))).toBe(true);
+  });
+
+  it("leaves every other album's photos in place when the album slug is empty", async () => {
+    const response = await deleteAlbumWithSlug("");
+
+    expect(response.status).toBe(200);
+    expect(mockPrisma.album.delete).toHaveBeenCalledWith({ where: { id: "album-1" } });
+    expect(existsSync(photo("kyoto"))).toBe(true);
+    expect(existsSync(photo("paris"))).toBe(true);
   });
 });
