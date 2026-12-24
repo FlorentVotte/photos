@@ -99,6 +99,19 @@ function getAuthenticatedMetadata(assetId: string): { title?: string; caption?: 
 }
 
 /**
+ * Slug, and so photo folder, of an album. A stored album keeps its slug when it
+ * is renamed in Lightroom: a slug built from the new title could name another
+ * album's folder, and deleting that album would remove these photos too.
+ */
+async function resolveAlbumSlug(albumId: string, title: string): Promise<string> {
+  const stored = await prisma.album.findUnique({
+    where: { id: albumId },
+    select: { slug: true },
+  });
+  return stored?.slug || albumSlugFor(title, albumId);
+}
+
+/**
  * Sync a private album from authenticated Adobe API
  */
 async function syncPrivateAlbum(
@@ -149,7 +162,7 @@ async function syncPrivateAlbum(
 
     console.log(`  Found ${assets.length} assets`);
 
-    const albumSlug = albumSlugFor(gallery.albumName || gallery.albumId, gallery.albumId);
+    const albumSlug = await resolveAlbumSlug(gallery.albumId, gallery.albumName || gallery.albumId);
     let coverImage = "";
     let albumLocation = "Unknown";
     let albumDate = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -314,6 +327,7 @@ async function syncPrivateAlbum(
     await prisma.album.upsert({
       where: { id: gallery.albumId },
       update: {
+        slug: albumSlug,
         // Only update title/location/date if not manually set (keep existing values if they exist)
         title: existingAlbum?.title || gallery.albumName || "Untitled Album",
         location: existingAlbum?.location || albumLocation,
@@ -365,7 +379,7 @@ async function syncPublicGallery(
   }
 
   const galleryId = extractGalleryId(gallery.url) || slugify(galleryData.title) || gallery.id;
-  const albumSlug = albumSlugFor(galleryData.title, galleryId);
+  const albumSlug = await resolveAlbumSlug(galleryId, galleryData.title);
 
   console.log(`  Album: ${galleryData.title} (${galleryData.photos.length} photos)`);
 
@@ -478,6 +492,7 @@ async function syncPublicGallery(
   await prisma.album.upsert({
     where: { id: galleryId },
     update: {
+      slug: albumSlug,
       // Only update title/location/date if not manually set (keep existing values if they exist)
       title: existingAlbum?.title || galleryData.title,
       location: existingAlbum?.location || albumLocation,
