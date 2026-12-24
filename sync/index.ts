@@ -108,7 +108,9 @@ async function resolveAlbumSlug(albumId: string, title: string): Promise<string>
     where: { id: albumId },
     select: { slug: true },
   });
-  return stored?.slug || albumSlugFor(title, albumId);
+  if (!stored) return albumSlugFor(title, albumId);
+  // Repair a missing slug from the id: the title's slug may be another album's.
+  return stored.slug || albumSlugFor("", albumId);
 }
 
 /**
