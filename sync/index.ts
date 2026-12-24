@@ -12,9 +12,10 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import fs from "fs";
 import { config } from "./config";
-import { parseGalleryUrl, generateSlug, extractGalleryId } from "./lightroom-parser";
+import { parseGalleryUrl, extractGalleryId } from "./lightroom-parser";
 import { generateThumbnails, thumbnailsExist } from "./thumbnail";
 import { getAccessToken } from "../src/lib/crypto";
+import { albumSlugFor, slugify } from "../src/lib/album-storage";
 import {
   isAuthenticatedApiAvailable,
   fetchAuthenticatedCatalog,
@@ -98,6 +99,21 @@ function getAuthenticatedMetadata(assetId: string): { title?: string; caption?: 
 }
 
 /**
+ * Slug, and so photo folder, of an album. A stored album keeps its slug when it
+ * is renamed in Lightroom: a slug built from the new title could name another
+ * album's folder, and deleting that album would remove these photos too.
+ */
+async function resolveAlbumSlug(albumId: string, title: string): Promise<string> {
+  const stored = await prisma.album.findUnique({
+    where: { id: albumId },
+    select: { slug: true },
+  });
+  if (!stored) return albumSlugFor(title, albumId);
+  // Repair a missing slug from the id: the title's slug may be another album's.
+  return stored.slug || albumSlugFor("", albumId);
+}
+
+/**
  * Sync a private album from authenticated Adobe API
  */
 async function syncPrivateAlbum(
@@ -148,7 +164,7 @@ async function syncPrivateAlbum(
 
     console.log(`  Found ${assets.length} assets`);
 
-    const albumSlug = generateSlug(gallery.albumName || gallery.albumId);
+    const albumSlug = await resolveAlbumSlug(gallery.albumId, gallery.albumName || gallery.albumId);
     let coverImage = "";
     let albumLocation = "Unknown";
     let albumDate = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -313,6 +329,7 @@ async function syncPrivateAlbum(
     await prisma.album.upsert({
       where: { id: gallery.albumId },
       update: {
+        slug: albumSlug,
         // Only update title/location/date if not manually set (keep existing values if they exist)
         title: existingAlbum?.title || gallery.albumName || "Untitled Album",
         location: existingAlbum?.location || albumLocation,
@@ -363,8 +380,8 @@ async function syncPublicGallery(
     return;
   }
 
-  const galleryId = extractGalleryId(gallery.url) || generateSlug(galleryData.title);
-  const albumSlug = generateSlug(galleryData.title);
+  const galleryId = extractGalleryId(gallery.url) || slugify(galleryData.title) || gallery.id;
+  const albumSlug = await resolveAlbumSlug(galleryId, galleryData.title);
 
   console.log(`  Album: ${galleryData.title} (${galleryData.photos.length} photos)`);
 
@@ -477,6 +494,7 @@ async function syncPublicGallery(
   await prisma.album.upsert({
     where: { id: galleryId },
     update: {
+      slug: albumSlug,
       // Only update title/location/date if not manually set (keep existing values if they exist)
       title: existingAlbum?.title || galleryData.title,
       location: existingAlbum?.location || albumLocation,

@@ -521,13 +521,3 @@ export function extractGalleryId(url: string): string | null {
   const match = url.match(/lightroom\.adobe\.com\/shares\/([a-zA-Z0-9]+)/);
   return match ? match[1] : null;
 }
-
-/**
- * Generate a slug from an album title
- */
-export function generateSlug(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
