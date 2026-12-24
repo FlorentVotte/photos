@@ -374,6 +374,15 @@ export async function PATCH(request: NextRequest) {
         where: { id: album.id },
         data: { featured },
       });
+
+      // The homepage reads the album flag, so move it off the previous album too.
+      // An unsynced gallery has no album yet: the previous one stays up until then.
+      if (featured) {
+        await prisma.album.updateMany({
+          where: { featured: true, id: { not: album.id } },
+          data: { featured: false },
+        });
+      }
     }
 
     return NextResponse.json({ success: true, gallery: updated });
